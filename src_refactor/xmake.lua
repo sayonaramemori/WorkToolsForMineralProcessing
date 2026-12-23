@@ -164,3 +164,11 @@ regression("excel_export_test", {"export"}, {console=true})
 regression("project_io_test", {"clipboard", "history"}, {fixtures=true, internal={"topology"}})
 regression("calculation_service_test", {"calculation"}, {console=true, internal={"calculation"}})
 regression("table_session_test", {"controllers"}, {console=true})
+
+-- Opt-in timing workload. validate.py discovers correctness tests only.
+target("undo_benchmark")
+    set_default(false)
+    add_rules("qt.widgetapp")
+    add_deps("session")
+    add_files("tests/UndoBenchmark.cpp")
+    set_targetdir("build/tests")
