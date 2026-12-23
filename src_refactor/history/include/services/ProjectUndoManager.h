@@ -1,0 +1,59 @@
+#pragma once
+
+#include <QByteArray>
+#include <QObject>
+#include <functional>
+
+class QTimer;
+class QUndoStack;
+
+namespace afs {
+
+class FlowsheetDocument;
+class FlowsheetScene;
+class SnapshotUndoCommand;
+
+class ProjectUndoManager final : public QObject {
+    Q_OBJECT
+public:
+    ProjectUndoManager(FlowsheetScene& scene, FlowsheetDocument& document,
+                       std::function<void()> beforeRestore,
+                       std::function<void()> afterRestore,
+                       QObject* parent = nullptr);
+
+    void initialize();
+    void scheduleCheckpoint(const QString& description = QStringLiteral("编辑项目"));
+    void clearHistory();
+    void markClean();
+    // Flush a discrete command boundary without marking the project clean.
+    void commitPending();
+    // Must be called before the scene/document referenced by this manager are
+    // destroyed. It cancels delayed snapshot work that could otherwise run
+    // while Qt is tearing down the window.
+    void shutdown();
+    [[nodiscard]] bool isClean() const;
+    [[nodiscard]] QUndoStack* stack() const { return m_stack; }
+
+public slots:
+    void undo();
+    void redo();
+
+signals:
+    void restoreFailed(const QString& message);
+
+private:
+    friend class SnapshotUndoCommand;
+    FlowsheetScene& m_scene;
+    FlowsheetDocument& m_document;
+    QUndoStack* m_stack;
+    QTimer* m_timer;
+    QByteArray m_currentSnapshot;
+    QString m_pendingDescription;
+    bool m_restoring{false};
+    std::function<void()> m_beforeRestore;
+    std::function<void()> m_afterRestore;
+
+    bool restore(const QByteArray& snapshot);
+};
+
+} // namespace afs
