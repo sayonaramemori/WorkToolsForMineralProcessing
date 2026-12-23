@@ -16,8 +16,8 @@
 | contracts | 表格会话和面板显示值 | 不构造控制器 |
 | document | FlowsheetDocument 管理方案、测量、共享设置和计算结果 | 不操作图元 |
 | graphics | 图元、几何、符号和画布宿主端口 | 不引用具体编辑器 |
-| editor | FlowsheetScene 管理连接、移动、选择及布线 | 不调用求解器 |
-| process | ProcessGraph 校验连接并生成计算快照，ProcessLayout 保存几何 | 不持有图元或文档 |
+| editor | FlowsheetScene 将交互转成命令，更新图元、移动、选择及布线 | 不决定业务连接规则或调用求解器 |
+| process | ProcessCommandDispatcher 编辑连接，ProcessGraph 校验连接并生成计算快照，ProcessLayout 保存几何 | 不持有图元或文档 |
 | flowio | ProcessJson 读写项目中的流程与布局 | 不调用场景、计算服务或 UI |
 | adapters | CanvasTopologyBuilder 提取流程设计或定位索引 | 不写入测量，不重复实现连接规则 |
 | annotations | 标注锚点、格式和交互 | 不改拓扑 |
@@ -42,7 +42,7 @@
 | QtWidgets | ui、graphics、editor、annotations、app 及依赖场景的适配器 |
 | QtSvg | 导出实现和最终链接 |
 
-目标是让项目编解码仅依赖 QtCore。现阶段 persistence 还包含场景恢复，history 使用场景快照，clipboard 有图元引用，不能视为纯领域库。迁移顺序为先提取纯数据编解码，再替换场景恢复和历史快照。不要给这些过渡模块增加新业务规则。
+目标是让项目编解码仅依赖 QtCore。现阶段 persistence 还调用编辑器恢复场景，history 使用场景快照，clipboard 有图元引用，不能视为纯领域库。迁移顺序为先提取纯数据编解码，再替换场景恢复和历史快照。不要给这些过渡模块增加新业务规则。
 
 ## 接口和调用顺序
 
@@ -92,8 +92,8 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 [ProcessDesign](../src_refactor/process/include/process/ProcessGraph.h) 组合两份值数据。graph 保存设备、普通连接、产品合流和入料汇合。layout 按设备 ID 保存坐标、尺寸、直径及线长，按来源物流 ID 保存路线，按合流 ID 保存手动高度。改变布局不修改 graph。分支顺序影响布线，不能随意重排。
 
 - 无界面读取时，先解析项目 JSON，再调用 `ProcessJson::read(root, design, &error, &snapshot)`。成功时同时得到设计和快照。失败时保留原输出。这里只处理 v23 和 v24 的流程区段，项目方案、文字和样式仍由 persistence 处理。
-- 无界面修改时，在设计副本中编辑连接，调用 `canonicalize()` 统一顺序，再调用 `graph.snapshot(&error)`。仅在校验通过后替换原设计。校验拒绝端口复用、悬空引用、重复节点和非法支路，但允许回路与尚未填完测量的流程。求解可行性由计算层判断。
-- 交互编辑目前仍由画布接收。计算和保存经 `CanvasTopologyBuilder::capture(scene)` 取值。计算只读 graph，保存由 `ProcessJson::write(design, root)` 更新四个流程数组，调用者负责其余项目字段和版本。不要同时维护可写的场景副本和可写的缓存图。
+- 修改连接时，向 ProcessCommandDispatcher 提交类型化命令。校验拒绝端口复用、悬空引用、重复节点和非法支路，但允许回路与尚未填完测量的流程。求解可行性由计算层判断。
+- 交互编辑时，FlowsheetScene 持有已提交的连接关系。读取 processGraph() 时合入当前设备属性。计算直接读取该图，保存经 CanvasTopologyBuilder::capture(scene) 追加布局，再由 ProcessJson::write(design, root) 更新四个流程数组。调用者负责其余项目字段和版本。
 - 恢复时先在 QtCore 层校验，再把图元建在临时场景。全部连接恢复成功后才转移到当前场景，避免清空活动项目后再发现错误。已计算方案直接复用解析时的快照。用户拖拽时的自动连线判断不应重新决定已存档的连接类型。
 
 ### 验证记录
@@ -102,9 +102,42 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 
 另用原版 CanvasTopologyBuilder 对照当前三个项目样例及 `91d8775:tests/test.json`，节点和物流顺序、端口、报表、产品和终端描述均一致。最大样例含 74 个节点、118 条物流。沿用首轮临时兼容构建，17 组测试全部通过。
 
+## 连接编辑协议
+
+[命令声明](../src_refactor/process/include/process/ProcessCommand.h)只使用值和稳定 ID。来源使用完整物流 ID，包括合流的 `:output`。目标使用设备 ID。不同项目中的相同 ID 不能相互引用，画布入口先检查图元所属场景。
+
+| 命令 | 调用规则 |
+|---|---|
+| ConnectStream | Automatic 根据连通性与入料占用选择直连或追加来源。Direct 强制直连，Additional 强制追加。可能新建汇合点时提供唯一 junctionId |
+| DisconnectStream | 断开指定产品或合流输出的直接下游 |
+| MergeProducts、ExtendMerge、SplitMerge | 创建、扩展或拆分产品合流，保留各支路次序 |
+| DisconnectFeed | 提供附加来源 ID 时只移除该来源，留空时拆除汇合点。最后一个附加来源移除后恢复主入料 |
+| SetExternalFeed | 修改外部入料标志，供恢复模板等操作使用 |
+| RemoveUnits | 一次提交全部设备 ID。缺失或重复 ID 使整条命令失败，删除主来源时保留其他回流并恢复外部入料 |
+
+无界面调用示例
+
+```cpp
+QString error;
+auto next = afs::ProcessCommandDispatcher::prepare(
+    graph, afs::ConnectStream{"1:left", "2", afs::ConnectionMode::Automatic, "feed-merge-1"},
+    &error);
+if (next) graph = std::move(*next);
+```
+
+prepare 在副本上编辑并校验，失败返回空值和错误信息。界面通过 [FlowsheetScene 的命令入口](../src_refactor/editor/private/editor/FlowsheetSceneConnections.cpp) 提交，禁止直接写图元的连接指针。[图元同步](../src_refactor/editor/private/editor/FlowsheetSceneProjection.cpp)复用仍存在的节点，按依赖逆序解除引用再删除图元。校验通过后才允许移动对齐。成功发布 topologyChanged 时，模型和画布都已更新。恢复项目使用同一套图元同步逻辑。
+
+批量操作使用可嵌套的 FlowsheetScene::EditScope。最外层退出时优先发送一次拓扑通知，仅有几何变化时发送一次几何通知。空操作不通知。流程组粘贴与模板插入前后分别提交撤销检查点。批量作用域只合并通知，各条命令仍单独校验，提前退出会保留并通知已成功的编辑。多选删除是一条 RemoveUnits 命令，整条通过或整条拒绝。
+
+设备名称、分流比例和几何仍由图元提供。尚未将所有属性纳入独立会话。禁止绕过 FlowsheetScene 直接移除有关联的图元或调用基类 clear() 清空活动流程。
+
+### 命令验证记录
+
+`3ed8218` 在 Linux 上通过 20 层引用检查、QtCore 命令测试、[图元与批量编辑测试](../src_refactor/tests/ConnectionCommandsTest.cpp)、设备集成及四份项目启动验证。沿用首轮临时兼容构建，17 组测试通过。失败路径覆盖跨画布连接、重复端口、无效来源及包含未知 ID 的多选删除，检查项目序列化结果和变更通知数量。
+
 ## 已落地的设备命令
 
-菜单以值捕获 definitionId，当前窗口持有注册表。界面只负责收集分流比例、分配实例 ID 和获取视口中心。向 [EquipmentController](../src_refactor/controllers/include/app/EquipmentController.h) 提交 [AddUnitCommand](../src_refactor/contracts/include/contracts/AddUnitCommand.h)，控制器检查定义、坐标、实例 ID 和比例，再同步调用注入的 Insert。注册表必须比控制器长寿，接收端负责 ID 唯一性。成功后画布发出 topologyChanged，失败不得写入或发布事件。测试使用内存容器替代场景。其他画布编辑命令还在迁移中。
+菜单以值捕获 definitionId，当前窗口持有注册表。界面只负责收集分流比例、分配实例 ID 和获取视口中心。向 [EquipmentController](../src_refactor/controllers/include/app/EquipmentController.h) 提交 [AddUnitCommand](../src_refactor/contracts/include/contracts/AddUnitCommand.h)，控制器检查定义、坐标、实例 ID 和比例，再同步调用注入的 Insert。注册表必须比控制器长寿，接收端负责 ID 唯一性。成功后画布发出 topologyChanged，失败不得写入或发布事件。测试使用内存容器替代场景。连接命令见上节。
 
 ## 首轮验证记录
 
