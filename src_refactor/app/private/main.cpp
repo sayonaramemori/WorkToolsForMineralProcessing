@@ -15,10 +15,11 @@ int main(int argc, char* argv[]) {
     window.show();
     const QStringList arguments = app.arguments();
     const int openProjectArgument = arguments.indexOf(QStringLiteral("--open-project"));
+    bool loaded = openProjectArgument < 0;
     if (openProjectArgument >= 0 && openProjectArgument + 1 < arguments.size()) {
         const QString projectPath = arguments.at(openProjectArgument + 1);
-        QTimer::singleShot(0, &window, [&window, projectPath] {
-            window.openProject(projectPath);
+        QTimer::singleShot(0, &window, [&window, &loaded, projectPath] {
+            loaded = window.openProject(projectPath);
         });
     }
     if (arguments.contains("--smoke-test") || qEnvironmentVariableIsSet("AFS_SMOKE_TEST")) {
@@ -33,7 +34,9 @@ int main(int argc, char* argv[]) {
                 }
             });
         }
-        QTimer::singleShot(800, &window, &QWidget::close);
+        // A blank window is initially dirty. Avoid opening a new save prompt
+        // after the last dismissal timer; stack unwinding still destroys it.
+        QTimer::singleShot(800, &app, [&app, &loaded] { app.exit(loaded ? 0 : 1); });
     }
     return app.exec();
 }

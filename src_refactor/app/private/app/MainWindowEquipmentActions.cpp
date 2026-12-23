@@ -8,7 +8,6 @@
 
 namespace afs {
 void MainWindow::populateEquipmentMenu(QMenu* flowMenu) {
-    UnitRegistry registry;
     const QDir directory(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
                          + "/equipment");
     for (const QString& fileName : directory.entryList({"*.json"}, QDir::Files, QDir::Name)) {
@@ -16,7 +15,7 @@ void MainWindow::populateEquipmentMenu(QMenu* flowMenu) {
         QString error;
         if (!file.open(QIODevice::ReadOnly)) error = file.errorString();
         else if (file.size() > 65536) error = tr("配置超过 64 KiB");
-        else registry.registerJson(file.readAll(), error);
+        else m_equipment.registerJson(file.readAll(), error);
         if (!error.isEmpty()) {
             qWarning().noquote() << file.fileName() << error;
             appendOperationLog(tr("未加载设备 %1，%2").arg(fileName, error));
@@ -24,7 +23,7 @@ void MainWindow::populateEquipmentMenu(QMenu* flowMenu) {
     }
 
     QHash<QString, QMenu*> groups;
-    for (const auto& definition : registry.definitions()) {
+    for (const auto& definition : m_equipment.definitions()) {
         QMenu* menu = flowMenu;
         if (!definition.group.isEmpty()) {
             auto& group = groups[definition.group];
@@ -35,7 +34,7 @@ void MainWindow::populateEquipmentMenu(QMenu* flowMenu) {
         if (definition.kind == UnitKind::BallMill) action->setObjectName("addBallMillAction");
         else if (definition.kind == UnitKind::Thickener) action->setObjectName("addThickenerAction");
         else action->setObjectName("add-" + definition.id);
-        connect(action, &QAction::triggered, this, [this, definition] { addEquipment(definition); });
+        connect(action, &QAction::triggered, this, [this, id = definition.id] { addEquipment(id); });
     }
 }
 } // namespace afs

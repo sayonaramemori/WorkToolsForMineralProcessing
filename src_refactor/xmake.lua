@@ -11,7 +11,7 @@ local layers = {
     {"contracts", "model"},
     {"document", "core", "model", "topology"},
     {"calculation", "contracts", "document", "model", "topology"},
-    {"controllers", "calculation", "contracts", "document", "model"},
+    {"controllers", "core", "calculation", "contracts", "document", "model"},
     {"graphics", "core"},
     {"editor", "contracts", "graphics"},
     {"adapters", "editor", "graphics", "model"},
@@ -66,7 +66,7 @@ target("AutoFlotationSheetRefactor")
 target("headless_test")
     set_default(false)
     add_rules("qt.console")
-    add_deps("calculation")
+    add_deps("controllers")
     add_includedirs("calculation/private")
     add_files("tests/CalculationServiceTest.cpp")
     set_targetdir("build/tests")

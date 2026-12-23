@@ -2,7 +2,7 @@
 
 #include "annotations/AnnotationItem.h"
 #include "annotations/AnnotationManager.h"
-#include "core/UnitRegistry.h"
+#include "app/EquipmentController.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/CanvasActions.h"
 #include "editor/CanvasView.h"
@@ -21,24 +21,27 @@ QPointF canvasCenter(const CanvasView& view) {
     return view.mapToScene(view.viewport()->rect().center());
 }
 
-void addUnit(FlowsheetScene& scene, FlotationUnit unit) {
-    scene.addItem(new FlotationUnitItem(std::move(unit)));
-    scene.notifyTopologyChanged();
-}
 } // namespace
 
-void MainWindow::addEquipment(const UnitDefinition& definition) {
-    double percent = 50.0;
-    if (definition.kind == UnitKind::BinarySplitter) {
+void MainWindow::addEquipment(const QString& definitionId) {
+    const auto* definition = m_equipment.find(definitionId);
+    if (!definition) return;
+    std::optional<double> percent;
+    if (definition->kind == UnitKind::BinarySplitter) {
         bool accepted = false;
         percent = QInputDialog::getDouble(
             this, tr("添加二分流器"), tr("左支路比例（右支路自动补足至 100%）"),
-            percent, 0.1, 99.9, 1, &accepted);
+            50.0, 0.1, 99.9, 1, &accepted);
         if (!accepted) return;
     }
-    auto unit = definition.create(takeNextUnitId(), canvasCenter(*m_view));
-    unit.leftSplitPercent = percent;
-    addUnit(*static_cast<FlowsheetScene*>(m_scene), std::move(unit));
+    auto& scene = *static_cast<FlowsheetScene*>(m_scene);
+    EquipmentController controller(m_equipment, [&scene](FlotationUnit unit) {
+        scene.addItem(new FlotationUnitItem(std::move(unit)));
+        scene.notifyTopologyChanged();
+        return true;
+    });
+    if (!controller.submit({definitionId, takeNextUnitId(), canvasCenter(*m_view), percent}))
+        statusBar()->showMessage(tr("设备参数无效"), 3000);
 }
 
 void MainWindow::copySelectedFlowGroup() {

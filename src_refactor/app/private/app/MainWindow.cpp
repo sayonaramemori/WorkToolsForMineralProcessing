@@ -102,7 +102,7 @@ MainWindow::MainWindow() {
 
     const auto undoActions = createToolbar();
 
-    addEquipment(UnitRegistry().definitions().first());
+    addEquipment("flotation");
     refreshScenarioUi();
     refreshTerminalProducts();
     applyTheme(ThemeService::loadDarkPreference(), false);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/UnitRegistry.h"
 #include "services/FlowGroupClipboard.h"
 #include "services/ReagentClipboard.h"
 
@@ -29,7 +30,7 @@ class CalculationIssuesDock;
 class FlowTemplateDock;
 class WorkspaceSidebar;
 class FlowTemplatePreviewSession;
-struct UnitDefinition;
+
 
 class MainWindow final : public QMainWindow {
 public:
@@ -101,7 +102,8 @@ private:
     void insertFlowTemplate(const QString& id);
     void synchronizePastedAnnotations(const FlowGroupClipboard::PasteResult& result);
 
-    void addEquipment(const UnitDefinition& definition);
+    UnitRegistry m_equipment;
+    void addEquipment(const QString& definitionId);
     void newProject();
     bool deleteSelectedUnits();
     void copySelectedFlowGroup();
