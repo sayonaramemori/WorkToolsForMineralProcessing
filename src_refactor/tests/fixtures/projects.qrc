@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/fixtures">
+        <file>ball-mill-five-recycles.afs.json</file>
+        <file>copy-move.afs.json</file>
+        <file>v23-project.afs.json</file>
+    </qresource>
+</RCC>

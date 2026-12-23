@@ -73,8 +73,7 @@ target("headless_test")
     set_default(false)
     add_rules("qt.console")
     add_deps("controllers")
-    add_includedirs("calculation/private")
-    add_files("tests/CalculationServiceTest.cpp")
+    add_files("tests/EquipmentControllerTest.cpp")
     set_targetdir("build/tests")
 
 target("equipment_test")
@@ -123,3 +122,45 @@ target("result_metrics_test")
     add_deps("app")
     add_files("tests/ResultMetricsTest.cpp")
     set_targetdir("build/tests")
+
+-- Each regression suite links the same module libraries as the application.
+-- Only the suites that inspect implementation details receive private headers.
+local function regression(name, deps, options)
+    options = options or {}
+    target(name)
+        set_default(false)
+        if options.console then
+            add_rules("qt.console")
+        else
+            add_rules("qt.widgetapp")
+            add_frameworks("QtTest")
+        end
+        if options.svg then add_frameworks("QtSvg") end
+        if options.fixtures then add_files("tests/fixtures/projects.qrc") end
+        for _, dep in ipairs(deps) do add_deps(dep) end
+        for _, layer in ipairs(options.internal or {}) do
+            add_includedirs(layer .. "/private")
+        end
+        add_files("tests/regression/" .. name .. "/*.cpp")
+        set_targetdir("build/tests")
+    target_end()
+end
+
+regression("connection_test", {"editor"})
+regression("merge_test", {"editor"})
+regression("topology_test", {"topology"}, {console=true, internal={"topology"}})
+regression("terminal_input_test", {"adapters", "annotations", "controllers", "preferences", "ui"},
+           {internal={"ui"}})
+regression("stream_filter_interaction_test", {"app"}, {svg=true, internal={"ui"}})
+regression("clipboard_interaction_test", {"app"}, {svg=true, fixtures=true, internal={"annotations", "ui"}})
+regression("result_source_interaction_test", {"app"}, {svg=true})
+regression("ball_mill_interaction_test", {"app"}, {svg=true, fixtures=true, internal={"editor"}})
+regression("thickener_interaction_test", {"app"}, {svg=true, internal={"graphics"}})
+regression("workspace_tools_interaction_test", {"app"}, {svg=true, fixtures=true, internal={"ui"}})
+regression("closed_loop_test", {"adapters"}, {internal={"topology"}})
+regression("canvas_view_test", {"ui"})
+regression("export_test", {"export"}, {svg=true})
+regression("excel_export_test", {"export"}, {console=true})
+regression("project_io_test", {"clipboard", "history"}, {fixtures=true, internal={"topology"}})
+regression("calculation_service_test", {"calculation"}, {console=true, internal={"calculation"}})
+regression("table_session_test", {"controllers"}, {console=true})
