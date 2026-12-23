@@ -10,7 +10,7 @@
 
 | 层 | 唯一职责与入口 | 禁止事项 |
 |---|---|---|
-| core | 设备、化学式、标注值 | 不保存场景指针 |
+| core | 设备、化学式、标注值和结果指标定义 | 不保存场景指针 |
 | topology | TopologyGraph、校验和 OpenCircuitCalculator | 不读文档或 Widgets |
 | model | 方案、测量、物流描述和快照值 | 不持有可编辑文档 |
 | contracts | 表格会话和面板显示值 | 不构造控制器 |
@@ -81,7 +81,7 @@ python3 validate.py ../tests/v23-project.afs.json ../tests/test.json
 xmake run -P . AutoFlotationSheetRefactor
 ```
 
-Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证程序先运行 check_layers.py，按 xmake.lua 中 layers 的顺序检查直接引用、私有头泄漏及反向依赖，然后构建并运行无界面计算、流程图、连接编辑、项目会话、画布控制器、设备集成和启动测试。静态检查覆盖显式 include，无法证明运行时回调之间没有循环。
+Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证程序先运行 check_layers.py，按 xmake.lua 中 layers 的顺序检查直接引用、私有头泄漏及反向依赖，然后构建并运行无界面计算、流程图、连接编辑、项目会话、画布控制器、结果指标、设备集成和启动测试。静态检查覆盖显式 include，无法证明运行时回调之间没有循环。
 
 新版应用名和组织名均为 AutoFlotationSheetRefactor，单独存储偏好与模板。已有项目可用“打开”导入。新版保存自定义设备时写入 definitionId 和兼容的内置 kind，缺少配置仍可显示和计算。旧版重新保存可能丢弃新增字段，应使用项目副本进行对照测试。
 
@@ -168,6 +168,27 @@ prepare 在副本上编辑并校验，失败返回空值和错误信息。界面
 一批粘贴只读取一次场景占用的设备、产品合流和入料汇合 ID，按递增顺序分配空闲数字。流程组、模板和药剂粘贴在写入前后提交历史，整批一步撤销。剪贴板属于会话，同窗口切换文件沿用复制值，不跨窗口共享。方案管理和导出仍由 app 协调。
 
 `c5ed8db` 在 Linux 和 Qt 6.11.1 下通过 21 层共 229 个文件的直接引用检查、独立验证和四份项目的启动检查。[画布测试](../src_refactor/tests/CanvasControllerTest.cpp)仅链接 session 及其依赖，模拟表格回发定位请求，验证同步期间不会重入。另按首轮记录重新编译并运行 17 组兼容测试，全部通过。
+
+## 结果指标与显示设置
+
+[ResultMetrics.h](../src_refactor/core/include/annotations/ResultMetrics.h) 的 resultMetrics 决定结果卡行序、菜单分组、标签、符号、单位类型、显示范围、精度及项目字段映射。当前四项默认开启，均保留两位小数。
+
+| 项目键 | 菜单名称 | 卡片标签 | 符号 | 显示范围 | 单位 |
+|---|---|---|---|---|---|
+| showDryMass | 干质量 | 质量 | m | 每条物流 | 项目质量单位 |
+| showGrade | 品位 | 品位 | β | 每个组分 | % |
+| showOverallYield | 全流程产率 | 产率 | γ | 每条物流 | % |
+| showOverallRecovery | 全流程回收率 | 回收率 | ε | 每个组分 | % |
+
+项目可见性由 FlowsheetDocument 持有的 AnnotationTextSettings 统一管理。菜单发出 metricVisibilityChanged，AnnotationManager 按定义更新文档。文档通知菜单静默回显并刷新结果卡。无显示内容时隐藏结果卡。产品名称独立控制。区分实测值与计算值、计算结果边框宽度属于本机 QSettings 偏好，不写入项目或撤销快照。
+
+新增指标时按以下顺序修改并验证。
+
+1. 在 [AnnotationTypes.h](../src_refactor/core/include/annotations/AnnotationTypes.h) 扩展 ResultMetric 和对应的项目布尔字段。字段初值就是旧文件缺省值。在 resultMetrics 登记唯一键和成员指针，保持既有 JSON 键稳定。菜单、可见性切换、JSON 读写按定义遍历，无需逐处添加分支。
+2. 在 [AnnotationContentFormatter.cpp](../src_refactor/annotations/private/annotations/AnnotationContentFormatter.cpp) 的 metricValue 映射已有计算结果。新公式由计算层提供。组分数据缺失时不得拿主组分回收率替代，缺失值显示为“—”。质量单位只改变标签，沿用原有数值。
+3. 扩展[指标集成测试](../src_refactor/tests/ResultMetricsTest.cpp)的预期文本和数量。覆盖切换、保存重开、组分范围、缺失值、旧文件缺省和非法类型。需要额外标记实测来源时，单独验证边框规则。
+
+`a7fa4ca` 在 Linux 和 Qt 6.11.1 下通过 21 层共 230 个文件的直接引用检查、独立验证与四份项目启动检查。按首轮临时构建方式重新编译并运行原有 17 组测试，全部通过。
 
 ## 首轮验证记录
 
