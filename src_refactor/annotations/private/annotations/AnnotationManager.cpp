@@ -119,7 +119,7 @@ bool AnnotationManager::anchorForStream(const QString& streamId, QPointF& anchor
 void AnnotationManager::synchronize() {
     synchronizeReagents();
     synchronizeNotes();
-    synchronizeDisplaySettings();
+    const auto& display = m_document.annotationTextSettings();
     const auto* result = m_document.calculationResult();
     if (!result || result->values.isEmpty()) {
         for (auto* item : m_items) item->setVisible(false);
@@ -162,7 +162,7 @@ void AnnotationManager::synchronize() {
             && measured(m_document.components().front().id);
         if (componentValues.isEmpty()) hasCalculatedGrade = !primaryMeasured;
         const QString text = AnnotationContentFormatter::formatStreamResult(
-            it.value(), overall, m_settings, componentValues, m_document.productName(it.key()));
+            it.value(), overall, display, componentValues, m_document.productName(it.key()));
         if (!annotation) {
             auto record = m_document.annotationRecord(annotationId);
             if (record.id.isEmpty()) {
@@ -181,7 +181,7 @@ void AnnotationManager::synchronize() {
         if (std::any_of(componentValues.cbegin(), componentValues.cend(),
                         [](const auto& component) { return chemical::hasMarkup(component.name); })) {
             for (auto& component : componentValues) component.name = chemical::html(component.name);
-            auto settings = m_settings;
+            auto settings = display;
             settings.customMassUnit = settings.customMassUnit.toHtmlEscaped();
             html = "<span style='white-space:pre-wrap'>" + AnnotationContentFormatter::formatStreamResult(
                 it.value(), overall, settings, componentValues,
@@ -189,14 +189,14 @@ void AnnotationManager::synchronize() {
         }
         annotation->setText(text, html);
         annotation->setCalculatedResultBorderWidth(m_calculatedResultBorderWidth);
-        annotation->setCalculatedResultEmphasis(m_settings.distinguishValueSources
-            && ((m_settings.showDryMass && !primaryMeasured)
-                || (m_settings.showGrade && hasCalculatedGrade)));
+        annotation->setCalculatedResultEmphasis(m_distinguishValueSources
+            && ((display.showDryMass && !primaryMeasured)
+                || (display.showGrade && hasCalculatedGrade)));
         // Keep an automatically placed feed card above the equipment body.
         defaultOffset.setY(std::min(defaultOffset.y(),
             inputEndY - anchor.y() - annotation->boundingRect().bottom() - 2.0));
         annotation->setAnchor(anchor, defaultOffset);
-        annotation->setVisible(m_visible && m_settings.anyVisible()
+        annotation->setVisible(display.resultAnnotationsVisible && !text.isEmpty()
             && annotation->record().visible
             && !m_temporarilyHiddenResults.contains(annotationId));
     }

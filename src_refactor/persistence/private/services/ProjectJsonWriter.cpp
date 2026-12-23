@@ -3,7 +3,7 @@
 #include "adapters/CanvasTopologyBuilder.h"
 #include "services/ProjectJsonWriter.h"
 #include "services/ProjectFormat.h"
-#include "annotations/AnnotationTypes.h"
+#include "annotations/ResultMetrics.h"
 #include "document/FlowsheetDocument.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -98,20 +98,19 @@ QByteArray ProjectJsonWriter::serialize(const FlowsheetScene& scene,
         componentArray.append(QJsonObject{{"id", component.id}, {"name", component.name}});
     QJsonArray exportOrderArray;
     for (const auto& streamId : document.exportStreamOrder()) exportOrderArray.append(streamId);
-    const QJsonObject annotationTextStyleObject{
+    QJsonObject annotationTextStyleObject{
         {"pointSize", textSettings.pointSize}, {"bold", textSettings.bold},
         {"color", textSettings.color.isValid() ? QColor::fromRgba(*textSettings.color.argb).name(QColor::HexArgb)
                                                  : QString()},
         {"massUnit", textSettings.massUnit == MassUnit::Custom
              ? textSettings.customMassUnit : massUnitSymbol(textSettings.massUnit)},
         {"resultAnnotationsVisible", textSettings.resultAnnotationsVisible},
-        {"showDryMass", textSettings.showDryMass}, {"showGrade", textSettings.showGrade},
-        {"showOverallYield", textSettings.showOverallYield},
-        {"showOverallRecovery", textSettings.showOverallRecovery},
         {"showUnitNames", textSettings.showUnitNames},
         {"showProductName", textSettings.showProductName},
         {"metricLabelMode", textSettings.metricLabelMode == MetricLabelMode::Symbols
              ? "symbols" : "chinese"}};
+    for (const auto& definition : resultMetrics)
+        annotationTextStyleObject.insert(QString::fromUtf8(definition.key), definition.visible(textSettings));
     QJsonObject root{{"format", "AutoFlotationSheet"}, {"version", project_serialization::FormatVersion},
         {"productNames", productNameArray},
         {"components", componentArray},

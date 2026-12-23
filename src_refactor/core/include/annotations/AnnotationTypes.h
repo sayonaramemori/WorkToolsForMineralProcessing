@@ -61,34 +61,7 @@ struct AnnotationTextSettings {
     bool showProductName{false};
     MetricLabelMode metricLabelMode{MetricLabelMode::Chinese};
     bool showUnitNames{false};
-};
-
-struct ResultAnnotationSettings {
-    bool showDryMass{true};
-    bool showGrade{true};
-    bool showOverallYield{true};
-    bool showOverallRecovery{true};
-    bool showProductName{false};
-    int decimalPlaces{2};
-    MetricLabelMode labelMode{MetricLabelMode::Chinese};
-    MassUnit massUnit{MassUnit::Gram};
-    QString customMassUnit;
-
-    bool distinguishValueSources{true};
-
-    [[nodiscard]] bool visible(ResultMetric metric) const {
-        switch (metric) {
-        case ResultMetric::DryMass: return showDryMass;
-        case ResultMetric::Grade: return showGrade;
-        case ResultMetric::OverallYield: return showOverallYield;
-        case ResultMetric::OverallRecovery: return showOverallRecovery;
-        }
-        return false;
-    }
-    [[nodiscard]] bool anyVisible() const {
-        return showDryMass || showGrade || showOverallYield || showOverallRecovery
-            || showProductName;
-    }
+    bool operator==(const AnnotationTextSettings&) const = default;
 };
 
 struct AnnotationRecord {

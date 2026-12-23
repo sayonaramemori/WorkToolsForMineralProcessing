@@ -1,3 +1,4 @@
+#include "annotations/ResultMetrics.h"
 #include <QColor>
 #include "services/ProjectJsonReadSupport.h"
 #include <QJsonArray>
@@ -50,48 +51,55 @@ bool readSettings(const QJsonObject& root, ProjectData& data, QString* error) {
         const int pointSize = style.value("pointSize").toInt(-1);
         const auto bold = style.value("bold");
         const auto colorValue = style.value("color");
-        const auto massUnitValue = style.value("massUnit");
-        const auto visibleValue = style.value("resultAnnotationsVisible");
-        const auto dryMassValue = style.value("showDryMass");
-        const auto gradeValue = style.value("showGrade");
-        const auto yieldValue = style.value("showOverallYield");
-        const auto recoveryValue = style.value("showOverallRecovery");
-        const auto productNameValue = style.value("showProductName");
-        const auto unitNames = style.value("showUnitNames");
-        const auto labelModeValue = style.value("metricLabelMode");
-        if (pointSize < 7 || pointSize > 36 || !bold.isBool()
-            || !colorValue.isString() || !massUnitValue.isString()
-            || !visibleValue.isBool() || !dryMassValue.isBool() || !gradeValue.isBool()
-            || !yieldValue.isBool() || !recoveryValue.isBool() || !productNameValue.isBool()
-            || (!unitNames.isUndefined() && !unitNames.isBool()) || !labelModeValue.isString()) {
+        if (pointSize < 7 || pointSize > 36 || !bold.isBool() || !colorValue.isString()) {
             setError(error, "项目标注字号、粗体或颜色无效"); return false;
         }
+        AnnotationTextSettings settings;
+        settings.pointSize = pointSize;
+        settings.bold = bold.toBool();
+        // Old files may omit display options. Only absence inherits a default.
+        const auto readFlag = [&](const QString& key, bool& destination) {
+            const auto value = style.value(key);
+            if (value.isUndefined()) return true;
+            if (!value.isBool()) {
+                setError(error, QString("项目显示选项 %1 必须为布尔值").arg(key));
+                return false;
+            }
+            destination = value.toBool();
+            return true;
+        };
+        if (!readFlag("resultAnnotationsVisible", settings.resultAnnotationsVisible)
+            || !readFlag("showUnitNames", settings.showUnitNames)
+            || !readFlag("showProductName", settings.showProductName)) return false;
+        for (const auto& definition : resultMetrics)
+            if (!readFlag(QString::fromUtf8(definition.key), settings.*definition.visibility)) return false;
+
         QColor color;
         if (!colorValue.toString().isEmpty()) {
             color = QColor(colorValue.toString());
             if (!color.isValid()) { setError(error, "项目标注颜色无效"); return false; }
         }
-        MassUnit massUnit = MassUnit::Gram;
-        QString customMassUnit;
-        const QString massUnitKey = massUnitValue.toString();
-        if (massUnitKey == "kg") massUnit = MassUnit::Kilogram;
-        else if (massUnitKey == "t") massUnit = MassUnit::Tonne;
+        settings.color = color;
+        const auto massUnitValue = style.value("massUnit");
+        const QString massUnitKey = massUnitValue.isUndefined()
+            ? massUnitSymbol(settings.massUnit) : massUnitValue.toString();
+        if (massUnitKey == "kg") settings.massUnit = MassUnit::Kilogram;
+        else if (massUnitKey == "t") settings.massUnit = MassUnit::Tonne;
         else if (massUnitKey != "g") {
-            customMassUnit = massUnitKey.simplified();
-            if (customMassUnit.isEmpty() || customMassUnit.size() > 16) {
+            settings.customMassUnit = massUnitKey.simplified();
+            if (settings.customMassUnit.isEmpty() || settings.customMassUnit.size() > 16) {
                 setError(error, "项目自定义质量单位无效"); return false;
             }
-            massUnit = MassUnit::Custom;
+            settings.massUnit = MassUnit::Custom;
         }
-        const QString labelMode = labelModeValue.toString();
-        if (labelMode != "chinese" && labelMode != "symbols") {
-            setError(error, "项目指标标签模式无效"); return false;
+        const auto labelMode = style.value("metricLabelMode");
+        if (!labelMode.isUndefined()) {
+            if (labelMode.toString() == "symbols") settings.metricLabelMode = MetricLabelMode::Symbols;
+            else if (labelMode.toString() != "chinese") {
+                setError(error, "项目指标标签模式无效"); return false;
+            }
         }
-        data.annotationTextSettings = {pointSize, bold.toBool(), color, massUnit, customMassUnit,
-            visibleValue.toBool(), dryMassValue.toBool(), gradeValue.toBool(),
-            yieldValue.toBool(), recoveryValue.toBool(), productNameValue.toBool(),
-            labelMode == "symbols" ? MetricLabelMode::Symbols : MetricLabelMode::Chinese,
-            unitNames.toBool(false)};
+        data.annotationTextSettings = settings;
     }
     return true;
 }

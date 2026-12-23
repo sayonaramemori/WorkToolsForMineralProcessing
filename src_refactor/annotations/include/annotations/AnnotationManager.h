@@ -27,7 +27,7 @@ public:
     void setMetricVisible(ResultMetric metric, bool visible);
     void setProductNamesVisible(bool visible);
     void setDistinguishValueSources(bool enabled);
-    [[nodiscard]] bool distinguishValueSources() const { return m_settings.distinguishValueSources; }
+    [[nodiscard]] bool distinguishValueSources() const { return m_distinguishValueSources; }
     void setCalculatedResultBorderWidth(qreal width);
     [[nodiscard]] qreal calculatedResultBorderWidth() const { return m_calculatedResultBorderWidth; }
     void setMetricLabelMode(MetricLabelMode mode);
@@ -38,7 +38,7 @@ public:
     bool nudgeSelectedReagents(qreal verticalDelta);
     void setReagentPasteAvailable(bool enabled) { m_reagentPasteAvailable = enabled; }
     void revealPastedReagent(const QString& annotationId);
-    [[nodiscard]] bool isMetricVisible(ResultMetric metric) const { return m_settings.visible(metric); }
+    [[nodiscard]] bool isMetricVisible(ResultMetric metric) const;
     [[nodiscard]] int annotationCount() const { return m_items.size(); }
 
 signals:
@@ -55,9 +55,8 @@ private:
     // Result cards hidden with Delete for the current calculation only.
     // This is intentionally not persisted in FlowsheetDocument.
     QSet<QString> m_temporarilyHiddenResults;
-    bool m_visible{true};
+    bool m_distinguishValueSources{true};
     bool m_reagentPasteAvailable{false};
-    ResultAnnotationSettings m_settings;
     qreal m_calculatedResultBorderWidth{ResultBorderStyle::DefaultWidth};
 
     [[nodiscard]] bool anchorForStream(const QString& streamId, QPointF& anchor,
@@ -65,7 +64,6 @@ private:
     void synchronizeReagents();
     void synchronizeNotes();
     void loadDisplayPreferences();
-    void synchronizeDisplaySettings();
     bool eventFilter(QObject* watched, QEvent* event) override;
     bool showContextMenu(QGraphicsSceneContextMenuEvent* event);
 };

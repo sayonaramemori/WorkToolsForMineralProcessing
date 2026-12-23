@@ -9,19 +9,7 @@ void FlowsheetDocument::setAnnotationTextSettings(AnnotationTextSettings setting
     settings.customMassUnit = settings.customMassUnit.simplified().left(16);
     if (settings.massUnit == MassUnit::Custom && settings.customMassUnit.isEmpty())
         settings.massUnit = MassUnit::Gram;
-    if (m_annotationTextSettings.pointSize == settings.pointSize
-        && m_annotationTextSettings.bold == settings.bold
-        && m_annotationTextSettings.color == settings.color
-        && m_annotationTextSettings.massUnit == settings.massUnit
-        && m_annotationTextSettings.customMassUnit == settings.customMassUnit
-        && m_annotationTextSettings.resultAnnotationsVisible == settings.resultAnnotationsVisible
-        && m_annotationTextSettings.showDryMass == settings.showDryMass
-        && m_annotationTextSettings.showGrade == settings.showGrade
-        && m_annotationTextSettings.showOverallYield == settings.showOverallYield
-        && m_annotationTextSettings.showOverallRecovery == settings.showOverallRecovery
-        && m_annotationTextSettings.showProductName == settings.showProductName
-        && m_annotationTextSettings.showUnitNames == settings.showUnitNames
-        && m_annotationTextSettings.metricLabelMode == settings.metricLabelMode) return;
+    if (m_annotationTextSettings == settings) return;
     m_annotationTextSettings = std::move(settings);
     emit projectChanged();
     emit annotationTextSettingsChanged();

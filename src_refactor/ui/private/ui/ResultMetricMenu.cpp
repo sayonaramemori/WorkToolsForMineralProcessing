@@ -1,3 +1,4 @@
+#include "annotations/ResultMetrics.h"
 #include "ui/ResultMetricMenu.h"
 
 #include <QAction>
@@ -11,22 +12,26 @@ namespace afs {
 
 ResultMetricMenu::ResultMetricMenu(QWidget* parent) : QMenu(tr("指标设置"), parent) {
     auto* popup = this;
-    const auto addMetric = [this, popup](const QString& text, ResultMetric metric) {
-        auto* action = popup->addAction(text);
-        action->setCheckable(true);
-        connect(action, &QAction::toggled, this,
-                [this, metric](bool visible) { emit metricVisibilityChanged(metric, visible); });
-        return action;
+    const auto addGroup = [this](MetricGroup group) {
+        for (const auto& definition : resultMetrics) {
+            if (definition.group != group) continue;
+            auto* action = addAction(tr(definition.menuLabel));
+            action->setCheckable(true);
+            action->setObjectName(QString::fromUtf8(definition.key));
+            m_metricActions.insert(definition.metric, action);
+            connect(action, &QAction::toggled, this,
+                    [this, metric = definition.metric](bool visible) {
+                        emit metricVisibilityChanged(metric, visible);
+                    });
+        }
     };
-    m_dryMassAction = addMetric(tr("干质量"), ResultMetric::DryMass);
-    m_gradeAction = addMetric(tr("品位"), ResultMetric::Grade);
+    addGroup(MetricGroup::Direct);
     m_productNameAction = popup->addAction(tr("显示产品名称"));
     m_productNameAction->setCheckable(true);
     connect(m_productNameAction, &QAction::toggled, this,
             [this](bool visible) { emit productNameVisibilityChanged(visible); });
     popup->addSeparator();
-    m_yieldAction = addMetric(tr("全流程产率"), ResultMetric::OverallYield);
-    m_recoveryAction = addMetric(tr("全流程回收率"), ResultMetric::OverallRecovery);
+    addGroup(MetricGroup::Overall);
     popup->addSeparator();
     auto* labelsMenu = popup->addMenu(tr("指标标签"));
     labelsMenu->setToolTipsVisible(true);
@@ -36,9 +41,15 @@ ResultMetricMenu::ResultMetricMenu(QWidget* parent) : QMenu(tr("指标设置"), 
     m_chineseLabelAction->setCheckable(true);
     m_chineseLabelAction->setChecked(true);
     labelGroup->addAction(m_chineseLabelAction);
-    m_symbolLabelAction = labelsMenu->addAction(tr("符号（m、β、γ、ε）"));
+    QStringList symbols, descriptions;
+    for (const auto& definition : resultMetrics) {
+        const auto symbol = QString::fromUtf8(definition.symbol);
+        symbols.append(symbol);
+        descriptions.append(symbol + "：" + tr(definition.menuLabel));
+    }
+    m_symbolLabelAction = labelsMenu->addAction(tr("符号（%1）").arg(symbols.join("、")));
     m_symbolLabelAction->setCheckable(true);
-    m_symbolLabelAction->setToolTip(tr("m：干质量，β：品位，γ：产率，ε：回收率"));
+    m_symbolLabelAction->setToolTip(descriptions.join("，"));
     labelGroup->addAction(m_symbolLabelAction);
     connect(m_chineseLabelAction, &QAction::triggered, this,
             [this] { emit metricLabelModeChanged(MetricLabelMode::Chinese); });
@@ -88,11 +99,9 @@ void ResultMetricMenu::setSettings(const AnnotationTextSettings& settings) {
         const QSignalBlocker blocker(action);
         action->setChecked(checked);
     };
-    setCheckedSilently(m_dryMassAction, settings.showDryMass);
-    setCheckedSilently(m_gradeAction, settings.showGrade);
+    for (const auto& definition : resultMetrics)
+        setCheckedSilently(m_metricActions.value(definition.metric), definition.visible(settings));
     setCheckedSilently(m_productNameAction, settings.showProductName);
-    setCheckedSilently(m_yieldAction, settings.showOverallYield);
-    setCheckedSilently(m_recoveryAction, settings.showOverallRecovery);
     setCheckedSilently(m_chineseLabelAction,
                        settings.metricLabelMode == MetricLabelMode::Chinese);
     setCheckedSilently(m_symbolLabelAction,

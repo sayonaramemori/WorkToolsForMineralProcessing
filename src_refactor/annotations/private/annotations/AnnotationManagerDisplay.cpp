@@ -1,3 +1,4 @@
+#include "annotations/ResultMetrics.h"
 #include "annotations/AnnotationManager.h"
 #include "annotations/AnnotationItem.h"
 #include "annotations/ReagentAnnotationItem.h"
@@ -12,7 +13,7 @@ constexpr auto BorderWidthPreference = "appearance/calculatedResultBorderWidth";
 }
 
 void AnnotationManager::loadDisplayPreferences() {
-    m_settings.distinguishValueSources = QSettings().value(ValueSourcesPreference, true).toBool();
+    m_distinguishValueSources = QSettings().value(ValueSourcesPreference, true).toBool();
     bool validWidth = false;
     const qreal storedWidth = QSettings().value(
         BorderWidthPreference, ResultBorderStyle::DefaultWidth).toDouble(&validWidth);
@@ -20,17 +21,9 @@ void AnnotationManager::loadDisplayPreferences() {
         ? ResultBorderStyle::boundedWidth(storedWidth) : ResultBorderStyle::DefaultWidth;
 }
 
-void AnnotationManager::synchronizeDisplaySettings() {
-    const auto& persisted = m_document.annotationTextSettings();
-    m_settings.massUnit = persisted.massUnit;
-    m_settings.customMassUnit = persisted.customMassUnit;
-    m_settings.showDryMass = persisted.showDryMass;
-    m_settings.showGrade = persisted.showGrade;
-    m_settings.showOverallYield = persisted.showOverallYield;
-    m_settings.showOverallRecovery = persisted.showOverallRecovery;
-    m_settings.showProductName = persisted.showProductName;
-    m_settings.labelMode = persisted.metricLabelMode;
-    m_visible = persisted.resultAnnotationsVisible;
+bool AnnotationManager::isMetricVisible(ResultMetric metric) const {
+    const auto* definition = findResultMetric(metric);
+    return definition && definition->visible(m_document.annotationTextSettings());
 }
 
 void AnnotationManager::refreshAppearance() {
@@ -60,12 +53,9 @@ void AnnotationManager::setAnnotationsVisible(bool visible) {
 
 void AnnotationManager::setMetricVisible(ResultMetric metric, bool visible) {
     auto persisted = m_document.annotationTextSettings();
-    switch (metric) {
-    case ResultMetric::DryMass: persisted.showDryMass = visible; break;
-    case ResultMetric::Grade: persisted.showGrade = visible; break;
-    case ResultMetric::OverallYield: persisted.showOverallYield = visible; break;
-    case ResultMetric::OverallRecovery: persisted.showOverallRecovery = visible; break;
-    }
+    const auto* definition = findResultMetric(metric);
+    if (!definition) return;
+    definition->setVisible(persisted, visible);
     m_document.setAnnotationTextSettings(persisted);
 }
 
@@ -77,8 +67,8 @@ void AnnotationManager::setProductNamesVisible(bool visible) {
 }
 
 void AnnotationManager::setDistinguishValueSources(bool enabled) {
-    if (m_settings.distinguishValueSources == enabled) return;
-    m_settings.distinguishValueSources = enabled;
+    if (m_distinguishValueSources == enabled) return;
+    m_distinguishValueSources = enabled;
     QSettings().setValue(ValueSourcesPreference, enabled);
     synchronize();
     emit valueSourcesVisibilityChanged(enabled);

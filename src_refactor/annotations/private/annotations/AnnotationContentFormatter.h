@@ -15,7 +15,7 @@ class AnnotationContentFormatter final {
 public:
     static QString formatStreamResult(const topology::StreamValue& value,
                                       const topology::ProductMetrics* overall,
-                                      const ResultAnnotationSettings& settings,
+                                      const AnnotationTextSettings& settings,
                                       const QVector<ComponentDisplayValue>& components = {},
                                       const QString& productName = {});
 };

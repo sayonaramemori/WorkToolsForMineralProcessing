@@ -2,6 +2,7 @@
 
 #include "annotations/AnnotationTypes.h"
 
+#include <QHash>
 #include <QMenu>
 
 class QActionGroup;
@@ -25,11 +26,8 @@ signals:
 
 private:
     QActionGroup* m_massUnitGroup{nullptr};
-    QAction* m_dryMassAction{nullptr};
-    QAction* m_gradeAction{nullptr};
+    QHash<ResultMetric, QAction*> m_metricActions;
     QAction* m_productNameAction{nullptr};
-    QAction* m_yieldAction{nullptr};
-    QAction* m_recoveryAction{nullptr};
     QAction* m_chineseLabelAction{nullptr};
     QAction* m_symbolLabelAction{nullptr};
     MassUnit m_massUnit{MassUnit::Gram};
