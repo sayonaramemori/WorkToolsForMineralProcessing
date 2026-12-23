@@ -5,7 +5,6 @@
 #include "app/TerminalTableController.h"
 #include "ui/CalculationExplanationDialog.h"
 #include "app/FlowTemplatePreviewSession.h"
-#include "adapters/CanvasTopologyBuilder.h"
 #include "annotations/AnnotationManager.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/CanvasView.h"
@@ -24,7 +23,6 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
-#include <QScopedValueRollback>
 #include <QStatusBar>
 #include <QUndoStack>
 
@@ -33,6 +31,8 @@ namespace afs {
 MainWindow::MainWindow() {
     m_session = std::make_unique<ProjectSession>(this);
     m_project = &m_session->project;
+    m_canvas = &m_session->canvas;
+    m_clipboard = &m_session->clipboard;
     m_undoManager = &m_project->history();
     m_scene = &m_session->scene;
     m_document = &m_session->document;
@@ -69,25 +69,22 @@ MainWindow::MainWindow() {
             });
     connect(m_project, &ProjectController::streamsChanged, this, [this] {
         refreshProductNames();
-        syncCanvasSelectionToTable();
+        refreshSelectionPanels();
     });
     connect(m_project, &ProjectController::projectRestored, this, [this] {
-        updateNextUnitId();
         refreshSelectionStatus();
     });
     connect(m_project, &ProjectController::stateChanged, this, &MainWindow::refreshProjectTitle);
     connect(m_scene, &QGraphicsScene::selectionChanged,
-            this, [this] { syncCanvasSelectionToTable(); });
+            this, [this] { refreshSelectionPanels(); });
+    connect(m_canvas, &CanvasController::tableSelectionChanged, this,
+            [this](QSet<QString> units, const QStringList& streams) {
+                m_terminalDock->setSelectedUnitIds(std::move(units));
+                m_terminalDock->selectStreams(streams);
+            });
     connect(m_terminalDock, &TerminalProductDock::streamRequested, this,
             [this](const QString& streamId) {
-                auto* item = CanvasTopologyBuilder::buildItemIndex(*static_cast<FlowsheetScene*>(m_scene)).itemForStream(streamId);
-                if (!item) return;
-                // Selecting a table row navigates within its existing filter.
-                // Do not invalidate the proxy while it handles the click.
-                const QScopedValueRollback<bool> selecting(m_selectingGraphicsFromTable, true);
-                m_scene->clearSelection();
-                item->setSelected(true);
-                m_view->centerOn(item);
+                if (const auto point = m_canvas->selectStream(streamId)) m_view->centerOn(*point);
             });
     connect(m_terminalDock, &TerminalProductDock::calculationRequested,
             this, [this] { calculateFlowsheet(); });

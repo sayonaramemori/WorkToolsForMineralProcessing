@@ -1,9 +1,5 @@
 #pragma once
 
-#include "core/UnitRegistry.h"
-#include "services/FlowGroupClipboard.h"
-#include "services/ReagentClipboard.h"
-
 #include <QMainWindow>
 #include <QString>
 #include <memory>
@@ -18,6 +14,8 @@ class QMenu;
 namespace afs {
 
 class CanvasView;
+class CanvasController;
+class CanvasClipboard;
 class CalculationController;
 class TerminalTableController;
 class FlowsheetDocument;
@@ -63,18 +61,14 @@ private:
     CalculationController* m_calculationController{nullptr};
     AnnotationManager* m_annotationManager{nullptr};
     bool m_darkTheme{false};
-    bool m_selectingGraphicsFromTable{false};
-    int m_nextUnitId{1};
+    CanvasController* m_canvas;
+    CanvasClipboard* m_clipboard;
     std::unique_ptr<ProjectSession> m_session;
     ProjectController* m_project;
     QComboBox* m_scenarioCombo{nullptr};
     QLabel* m_selectionStatusLabel{nullptr};
     OperationLogDock* m_operationLog{nullptr};
     ProjectUndoManager* m_undoManager{nullptr};
-    FlowGroupClipboard m_flowClipboard;
-    ReagentClipboard m_reagentClipboard;
-    enum class CanvasClipboardKind { Empty, FlowGroup, Reagent };
-    CanvasClipboardKind m_canvasClipboardKind{CanvasClipboardKind::Empty};
     QMenu* m_recentProjectsMenu{nullptr};
     ObjectPropertiesDock* m_propertiesDock{nullptr};
     CalculationIssuesDock* m_issuesDock{nullptr};
@@ -100,14 +94,10 @@ private:
     void previewFlowTemplate(const QString& id);
     void saveFlowTemplate();
     void insertFlowTemplate(const QString& id);
-    void synchronizePastedAnnotations(const FlowGroupClipboard::PasteResult& result);
 
-    UnitRegistry m_equipment;
     void addEquipment(const QString& definitionId);
     void newProject();
     bool deleteSelectedUnits();
-    void copySelectedFlowGroup();
-    void pasteFlowGroup();
     bool confirmSaveBeforeDestructiveAction();
     bool saveProject();
     bool saveProjectAs();
@@ -115,8 +105,6 @@ private:
     void importProject();
     bool loadProjectFromPath(const QString& path);
     void refreshRecentProjectsMenu();
-    void updateNextUnitId();
-    [[nodiscard]] QString takeNextUnitId();
     void resizeSelectedUnits(double delta);
     void disconnectSelectedLines();
     void exportScene();
@@ -125,7 +113,7 @@ private:
     void applyTheme(bool dark, bool saveSetting = true);
     void refreshProductNames();
     void editAnnotationTextStyle();
-    void syncCanvasSelectionToTable();
+    void refreshSelectionPanels();
     void refreshSelectionStatus();
     void calculateFlowsheet();
     void refreshScenarioUi();

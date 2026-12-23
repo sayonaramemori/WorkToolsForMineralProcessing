@@ -34,12 +34,17 @@ void FlowsheetScene::clear() {
     QGraphicsScene::clear();
 }
 
-QString FlowsheetScene::freeId(const QString& prefix, int start) const {
+QSet<QString> FlowsheetScene::usedObjectIds() const {
     QSet<QString> used;
-    const auto graph = processGraph();
-    for (const auto& u : graph.units) used.insert(u.id);
+    for (auto* item : items())
+        if (auto* unit = dynamic_cast<FlotationUnitItem*>(item)) used.insert(unit->unit().id);
     for (const auto& m : m_graph.productMerges) used.insert(m.id);
     for (const auto& f : m_graph.feedJunctions) used.insert(f.id);
+    return used;
+}
+
+QString FlowsheetScene::freeId(const QString& prefix, int start) const {
+    const auto used = usedObjectIds();
     while (used.contains(prefix + QString::number(start))) ++start;
     return prefix + QString::number(start);
 }
@@ -48,6 +53,7 @@ bool FlowsheetScene::submit(const ProcessCommand& command, FlotationUnitItem* al
                             const QPointF& delta) {
     auto next = ProcessCommandDispatcher::prepare(processGraph(), command);
     if (!next) return false;
+    if (std::holds_alternative<RemoveUnits>(command)) emit unitsAboutToBeRemoved();
     const auto selected = selectedItems();
     {
         const QSignalBlocker block(this);

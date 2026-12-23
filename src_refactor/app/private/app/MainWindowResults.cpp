@@ -1,14 +1,11 @@
 #include "app/MainWindow.h"
 #include "app/CalculationController.h"
-#include "app/TerminalTableController.h"
-#include "adapters/CanvasTopologyBuilder.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/items/MergeJunctionItem.h"
 #include "graphics/items/ProductLineItem.h"
 #include "ui/TerminalProductDock.h"
-#include <QSet>
 #include <QStatusBar>
 #include <algorithm>
 
@@ -28,19 +25,8 @@ void MainWindow::refreshProductNames() {
     }
 }
 
-void MainWindow::syncCanvasSelectionToTable() {
+void MainWindow::refreshSelectionPanels() {
     schedulePropertyRefresh();
-    const auto selected = m_scene->selectedItems();
-    if (!m_selectingGraphicsFromTable) {
-        QSet<QString> selectedUnitIds;
-        for (auto* item : selected) {
-            if (const auto* unit = dynamic_cast<FlotationUnitItem*>(item))
-                selectedUnitIds.insert(unit->unit().id);
-        }
-        m_terminalDock->setSelectedUnitIds(std::move(selectedUnitIds));
-        const auto index = CanvasTopologyBuilder::buildItemIndex(*static_cast<FlowsheetScene*>(m_scene));
-        m_terminalDock->selectStreams(index.streamsForItem(selected.isEmpty() ? nullptr : selected.first()));
-    }
     refreshSelectionStatus();
 }
 

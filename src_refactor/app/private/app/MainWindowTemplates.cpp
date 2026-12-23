@@ -1,12 +1,10 @@
-#include "services/ProjectUndoManager.h"
+#include "app/CanvasClipboard.h"
 #include "ui/WorkspaceSidebar.h"
 #include "app/MainWindow.h"
 #include "app/FlowTemplatePreviewSession.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/CanvasView.h"
-#include "editor/FlowsheetScene.h"
 #include "services/FlowTemplateStore.h"
-#include "services/FlowGroupSnapshotOperations.h"
 #include "ui/FlowTemplateDock.h"
 #include <QMessageBox>
 #include <QLineF>
@@ -29,7 +27,7 @@ void MainWindow::previewFlowTemplate(const QString& id) {
 }
 void MainWindow::saveFlowTemplate() {
     flow_group::Snapshot snapshot;
-    const auto captured = flow_group::capture(*static_cast<FlowsheetScene*>(m_scene), *m_document, snapshot);
+    const auto captured = m_clipboard->captureTemplate(snapshot);
     if (!captured.units) { statusBar()->showMessage("请先选中要保存为模板的设备，可同时选择文字。", 4000); return; }
     const auto name = m_templatesDock->askTemplateName(); if (name.isEmpty()) return;
     QString error; const auto id = FlowTemplateStore().save(name, snapshot, &error);
@@ -48,10 +46,7 @@ void MainWindow::insertFlowTemplate(const QString& id) {
     else m_templateInsertCount = 1;
     m_lastTemplateId = id; m_lastTemplateCenter = viewportCenter;
     const auto offset = viewportCenter - center + QPointF(40, 40) * m_templateInsertCount;
-    if (m_undoManager) m_undoManager->commitPending();
-    const auto pasted = flow_group::paste(*snapshot, offset, *static_cast<FlowsheetScene*>(m_scene), *m_document, [this] { return takeNextUnitId(); });
-    if (m_undoManager) m_undoManager->commitPending();
-    synchronizePastedAnnotations(pasted);
+    const auto pasted = m_clipboard->insertTemplate(*snapshot, offset);
     statusBar()->showMessage(QString("已插入模板：%1 个设备、%2 个文字标注、%3 个药剂标注").arg(pasted.units).arg(pasted.noteIds.size()).arg(pasted.reagents), 4000);
 }
 }

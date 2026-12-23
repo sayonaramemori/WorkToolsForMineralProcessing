@@ -24,7 +24,7 @@ local layers = {
     {"export", "core", "document", "model"},
     {"preferences"},
     {"ui", "contracts", "core", "model"},
-    {"session", "adapters", "annotations", "controllers", "core", "document", "editor", "graphics", "history", "persistence"},
+    {"session", "adapters", "annotations", "clipboard", "controllers", "core", "document", "editor", "graphics", "history", "persistence"},
     {"app", "adapters", "annotations", "calculation", "clipboard", "controllers", "core", "document", "editor", "export", "graphics", "history", "session", "preferences", "ui"},
 }
 for _, parts in ipairs(layers) do
@@ -47,6 +47,7 @@ for _, parts in ipairs(layers) do
             if name == "editor" then add_files("editor/include/editor/FlowsheetScene.h") end
             if name == "history" then add_files("history/include/services/ProjectUndoManager.h") end
             if name == "session" then add_files("session/include/app/ProjectController.h") end
+            if name == "session" then add_files("session/include/app/CanvasController.h") end
             if name == "ui" then add_files("ui/include/ui/CalculationIssuesDock.h") end
             if name == "ui" then add_files("ui/include/ui/FlowTemplateDock.h") end
             if name == "ui" then add_files("ui/include/ui/ObjectPropertiesDock.h") end
@@ -104,4 +105,12 @@ target("project_session_test")
     add_frameworks("QtTest", "QtSvg")
     add_deps("app")
     add_files("tests/ProjectSessionTest.cpp")
+    set_targetdir("build/tests")
+
+target("canvas_controller_test")
+    set_default(false)
+    add_rules("qt.widgetapp")
+    add_frameworks("QtTest")
+    add_deps("session")
+    add_files("tests/CanvasControllerTest.cpp")
     set_targetdir("build/tests")

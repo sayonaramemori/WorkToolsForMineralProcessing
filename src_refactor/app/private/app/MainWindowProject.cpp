@@ -1,13 +1,7 @@
+#include "app/CanvasController.h"
 #include "app/MainWindow.h"
-#include "adapters/CanvasTopologyBuilder.h"
-#include "annotations/AnnotationManager.h"
-#include "core/FlotationUnit.h"
-#include "document/FlowsheetDocument.h"
 #include "editor/CanvasView.h"
-#include "editor/FlowsheetScene.h"
-#include "graphics/items/FlotationUnitItem.h"
 #include "app/ProjectController.h"
-#include "services/ProjectUndoManager.h"
 #include "services/RecentProjectService.h"
 
 #include <QCloseEvent>
@@ -16,7 +10,6 @@
 #include <QGraphicsScene>
 #include <QMessageBox>
 #include <QMenu>
-#include <QSet>
 #include <QStatusBar>
 
 namespace afs {
@@ -37,30 +30,18 @@ void MainWindow::newProject() {
 }
 
 bool MainWindow::deleteSelectedUnits() {
-    QList<FlotationUnitItem*> selectedUnits;
-    for (auto* item : m_scene->selectedItems())
-        if (auto* unit = dynamic_cast<FlotationUnitItem*>(item)) selectedUnits.append(unit);
-    if (selectedUnits.isEmpty()) return false;
-    const QString prompt = selectedUnits.size() == 1
-        ? tr("确定删除选中的单元“%1”及其相关连接吗？")
-              .arg(selectedUnits.front()->unit().label())
-        : tr("确定删除选中的 %1 个单元及其相关连接吗？").arg(selectedUnits.size());
+    const auto selected = m_canvas->selectedUnits();
+    if (selected.ids.isEmpty()) return false;
+    const QString prompt = selected.ids.size() == 1
+        ? tr("确定删除选中的单元“%1”及其相关连接吗？").arg(selected.firstLabel)
+        : tr("确定删除选中的 %1 个单元及其相关连接吗？").arg(selected.ids.size());
     if (QMessageBox::question(this, tr("删除浮选单元"), prompt,
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return true;
-    m_annotationManager->clearGraphicsItems();
-    QStringList ids;
-    for (auto* unit : selectedUnits) ids.append(unit->unit().id);
-    auto* flowsheet = static_cast<FlowsheetScene*>(m_scene);
-    if (!flowsheet->removeUnits(ids)) {
-        m_annotationManager->synchronize();
+    if (!m_canvas->removeUnits(selected.ids)) {
         statusBar()->showMessage(tr("无法删除选中的单元"), 4000);
         return true;
     }
-    const auto removed = ids.size();
-    const auto streamIds = CanvasTopologyBuilder::build(*flowsheet).graph.streamIds();
-    m_document->removeUnknownStreams(QSet<QString>(streamIds.cbegin(), streamIds.cend()));
-    m_annotationManager->synchronize(); updateNextUnitId();
-    statusBar()->showMessage(tr("已删除 %1 个浮选单元").arg(removed), 4000);
+    statusBar()->showMessage(tr("已删除 %1 个浮选单元").arg(selected.ids.size()), 4000);
     return true;
 }
 

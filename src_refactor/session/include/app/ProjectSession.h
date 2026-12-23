@@ -2,6 +2,8 @@
 
 #include "annotations/AnnotationManager.h"
 #include "app/CalculationController.h"
+#include "app/CanvasController.h"
+#include "app/CanvasClipboard.h"
 #include "app/ProjectController.h"
 #include "app/TerminalTableController.h"
 #include "document/FlowsheetDocument.h"
@@ -21,5 +23,7 @@ public:
     TerminalTableController table;
     CalculationController calculations;
     ProjectController project;
+    CanvasController canvas;
+    CanvasClipboard clipboard;
 };
 } // namespace afs

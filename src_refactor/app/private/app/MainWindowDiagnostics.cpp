@@ -1,18 +1,13 @@
+#include "app/CanvasController.h"
 #include "app/MainWindow.h"
 #include "adapters/CanvasTopologyBuilder.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/CanvasView.h"
 #include "editor/FlowsheetScene.h"
-#include "graphics/items/FlotationUnitItem.h"
-#include "graphics/items/InputLineItem.h"
-#include "graphics/items/ProductLineItem.h"
-#include "graphics/items/MergeJunctionItem.h"
-#include "graphics/items/FeedJunctionItem.h"
 #include "services/CalculationDiagnostics.h"
 #include "ui/CalculationIssuesDock.h"
 #include "ui/TerminalProductDock.h"
 #include "ui/WorkspaceSidebar.h"
-#include <QScopedValueRollback>
 #include <QStatusBar>
 namespace afs {
 void MainWindow::refreshCalculationIssues(bool reveal) {
@@ -25,23 +20,9 @@ void MainWindow::refreshCalculationIssues(bool reveal) {
 }
 void MainWindow::locateCalculationIssue(const QString& object, const QString& streamId,
                                       const QString& component, bool grade, bool edit) {
-    QGraphicsItem* item = nullptr; FeedJunctionItem* branchOwner = nullptr; QPointF anchor;
-    item = CanvasTopologyBuilder::buildItemIndex(*static_cast<FlowsheetScene*>(m_scene)).itemForStream(streamId);
-    for (auto* candidate : m_scene->items()) if (auto* unit = dynamic_cast<FlotationUnitItem*>(candidate); unit && unit->unit().id == object) item = unit;
-    if (!item) { statusBar()->showMessage("这是全局约束问题，可检查列表中相关实测值或流程连接。", 5000); return; }
-    anchor = item->sceneBoundingRect().center();
-    if (auto* product = dynamic_cast<ProductLineItem*>(item)) {
-        anchor = product->sourceAnchorScenePosition();
-        if (auto* feed = product->feedJunction()) { item = feed; branchOwner = feed; anchor = feed->sourceAnnotationAnchor(streamId); }
-        else if (auto* merge = product->mergeJunction()) { item = merge; }
-    }
-    if (auto* input = dynamic_cast<InputLineItem*>(item); input && !input->isVisible()) { item = input->unit(); anchor = item->scenePos(); }
-    {
-        const QScopedValueRollback<bool> selecting(m_selectingGraphicsFromTable, true);
-        m_scene->clearSelection(); item->setSelected(true);
-        if (branchOwner) branchOwner->selectSourceStream(streamId);
-        m_view->centerOn(anchor);
-    }
+    const auto anchor = m_canvas->locateIssue(object, streamId);
+    if (!anchor) { statusBar()->showMessage("这是全局约束问题，可检查列表中相关实测值或流程连接。", 5000); return; }
+    m_view->centerOn(*anchor);
     if (edit) m_workspaceSidebar->showPanel("table");
     m_terminalDock->focusMeasurement(streamId, component, grade, edit);
     schedulePropertyRefresh();

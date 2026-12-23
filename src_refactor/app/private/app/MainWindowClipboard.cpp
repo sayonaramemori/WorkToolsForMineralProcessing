@@ -1,55 +1,32 @@
+#include "app/CanvasClipboard.h"
 #include "app/MainWindow.h"
-#include "annotations/AnnotationItem.h"
-#include "annotations/ReagentAnnotationItem.h"
-#include "editor/FlowsheetScene.h"
-#include "graphics/items/FeedJunctionItem.h"
-#include "graphics/items/FlotationUnitItem.h"
-#include "graphics/items/InputLineItem.h"
-#include "graphics/items/MergeJunctionItem.h"
-#include "graphics/items/ProductLineItem.h"
 #include <QStatusBar>
 
 namespace afs {
 void MainWindow::copyCanvasSelection() {
-    const auto selected = m_scene->selectedItems();
-    // A selected group keeps its existing automatic reagent capture. A lone
-    // reagent uses the separate value snapshot shared with the context menu.
-    for (auto* item : selected) {
-        auto* note = dynamic_cast<AnnotationItem*>(item);
-        if (dynamic_cast<FlotationUnitItem*>(item)
-            || (note && note->record().kind == AnnotationKind::UserNote)) {
-            copySelectedFlowGroup();
-            return;
-        }
+    const auto result = m_clipboard->copySelection();
+    if (m_clipboard->kind() == CanvasClipboard::Kind::FlowGroup) {
+        statusBar()->showMessage(tr("已复制 %1 个单元、%2 条连接、%3 个文字标注、%4 个药剂标注")
+            .arg(result.units).arg(result.connections).arg(result.notes).arg(result.reagents), 3000);
+    } else if (m_clipboard->kind() == CanvasClipboard::Kind::Reagent) {
+        statusBar()->showMessage(tr("已复制药剂标注，选中目标物流线后按 Ctrl+V，或右键粘贴。"), 4000);
+    } else {
+        statusBar()->showMessage(tr("请选择流程单元、自定义文字或一条药剂标注进行复制。"), 4000);
     }
-    if (selected.size() == 1)
-        if (auto* reagent = dynamic_cast<ReagentAnnotationItem*>(selected.front())) {
-            copyReagentAnnotation(reagent->record().id);
-            return;
-        }
-    m_canvasClipboardKind = CanvasClipboardKind::Empty;
-    statusBar()->showMessage(tr("请选择流程单元、自定义文字或一条药剂标注进行复制。"), 4000);
 }
 
 void MainWindow::pasteCanvasSelection() {
-    if (m_canvasClipboardKind == CanvasClipboardKind::Empty) {
+    if (m_clipboard->kind() == CanvasClipboard::Kind::Empty) {
         statusBar()->showMessage(tr("请先复制流程单元、自定义文字或一条药剂标注。"), 4000);
         return;
     }
-    if (m_canvasClipboardKind == CanvasClipboardKind::FlowGroup) {
-        pasteFlowGroup();
+    if (m_clipboard->kind() == CanvasClipboard::Kind::FlowGroup) {
+        const auto result = m_clipboard->pasteGroup();
+        statusBar()->showMessage(tr("已粘贴 %1 个单元、%2 条连接、%3 个文字标注、%4 个药剂标注")
+            .arg(result.units).arg(result.connections).arg(result.noteIds.size()).arg(result.reagents), 3000);
         return;
     }
-    const auto selected = m_scene->selectedItems();
-    QString streamId;
-    if (selected.size() == 1) {
-        auto* item = selected.front();
-        if (auto* product = dynamic_cast<ProductLineItem*>(item)) streamId = product->streamId();
-        else if (auto* input = dynamic_cast<InputLineItem*>(item)) streamId = input->unit()->unit().id + ":feed";
-        else if (auto* merge = dynamic_cast<MergeJunctionItem*>(item)) streamId = merge->selectedAnnotationStreamId();
-        else if (auto* feed = dynamic_cast<FeedJunctionItem*>(item)) streamId = feed->selectedAnnotationStreamId();
-        else if (auto* reagent = dynamic_cast<ReagentAnnotationItem*>(item)) streamId = reagent->record().ownerId;
-    }
+    const auto streamId = m_clipboard->selectedTarget();
     if (streamId.isEmpty()) {
         statusBar()->showMessage(tr("请单击选中一段可明确区分的目标物流线，再按 Ctrl+V 粘贴药剂标注。"), 4000);
         return;

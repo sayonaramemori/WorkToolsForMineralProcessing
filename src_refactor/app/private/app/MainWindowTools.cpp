@@ -1,8 +1,7 @@
-#include "app/ProjectController.h"
+#include "app/CanvasController.h"
 #include "app/MainWindow.h"
 #include "app/FlowTemplatePreviewSession.h"
 #include "document/FlowsheetDocument.h"
-#include "editor/CanvasProperties.h"
 #include "editor/FlowsheetScene.h"
 #include "ui/ObjectPropertiesDock.h"
 #include "ui/CalculationIssuesDock.h"
@@ -11,7 +10,6 @@
 #include "ui/TerminalProductDock.h"
 #include "ui/WorkspaceSidebar.h"
 #include "services/FlowTemplateStore.h"
-#include "services/ProjectUndoManager.h"
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QTimer>
@@ -35,24 +33,21 @@ void MainWindow::setupWorkspaceTools() {
     connect(m_document, &FlowsheetDocument::productNameChanged, this, [this] { schedulePropertyRefresh(); refreshCalculationIssues(); });
     connect(m_document, &FlowsheetDocument::scenariosChanged, this, [this] { refreshCalculationIssues(); });
     connect(m_document, &FlowsheetDocument::calculationChanged, this, [this] { refreshCalculationIssues(); });
-    connect(m_propertiesDock, &ObjectPropertiesDock::numericEdited, this, [this, scene](const QString& object, const QString& key, double value) {
-        if (CanvasProperties::apply(*scene, object, key, value)) schedulePropertyRefresh();
+    connect(m_propertiesDock, &ObjectPropertiesDock::numericEdited, this, [this](const QString& object, const QString& key, double value) {
+        if (m_canvas->apply(object, key, value)) schedulePropertyRefresh();
     });
-    connect(m_propertiesDock, &ObjectPropertiesDock::unitNameEdited, this, [this, scene](const QString& object, const QString& name) {
-        if (!CanvasProperties::renameUnit(*scene, object, name)) return;
-        m_undoManager->scheduleCheckpoint(tr("修改单元名称"));
-        m_project->refreshStreams();
+    connect(m_propertiesDock, &ObjectPropertiesDock::unitNameEdited, this, [this](const QString& object, const QString& name) {
+        if (!m_canvas->renameUnit(object, name)) return;
         refreshCalculationIssues();
     });
-    connect(m_propertiesDock, &ObjectPropertiesDock::nameEdited, this, [this, scene](const QString& object, const QString& name) {
-        const auto state = CanvasProperties::describe(*scene);
-        if (state.objectKey == object && !state.streamId.isEmpty()) m_document->setProductName(state.streamId, name);
+    connect(m_propertiesDock, &ObjectPropertiesDock::nameEdited, this, [this](const QString& object, const QString& name) {
+        m_canvas->renameStream(object, name);
     });
-    connect(m_propertiesDock, &ObjectPropertiesDock::branchSelected, this, [this, scene](const QString& object, const QString& branch) {
-        CanvasProperties::selectBranch(*scene, object, branch); schedulePropertyRefresh();
+    connect(m_propertiesDock, &ObjectPropertiesDock::branchSelected, this, [this](const QString& object, const QString& branch) {
+        m_canvas->selectBranch(object, branch); schedulePropertyRefresh();
     });
-    connect(m_propertiesDock, &ObjectPropertiesDock::resetRequested, this, [this, scene](const QString& object) {
-        CanvasProperties::resetRoutes(*scene, object); schedulePropertyRefresh();
+    connect(m_propertiesDock, &ObjectPropertiesDock::resetRequested, this, [this](const QString& object) {
+        m_canvas->resetRoutes(object); schedulePropertyRefresh();
     });
     connect(m_issuesDock, &CalculationIssuesDock::checkRequested, this, &MainWindow::calculateFlowsheet);
     connect(m_issuesDock, &CalculationIssuesDock::locateRequested, this, &MainWindow::locateCalculationIssue);
@@ -79,7 +74,7 @@ void MainWindow::schedulePropertyRefresh() {
     QTimer::singleShot(0, this, [this] {
         m_propertyRefreshPending = false;
         if (!m_scene || !m_document || !m_propertiesDock) return;
-        const auto state = CanvasProperties::describe(*static_cast<FlowsheetScene*>(m_scene));
+        const auto state = m_canvas->properties();
         m_propertiesDock->setState(state, m_document->productName(state.streamId));
     });
 }

@@ -30,6 +30,7 @@ public:
     private:
         FlowsheetScene& m_scene;
     };
+    [[nodiscard]] QSet<QString> usedObjectIds() const;
     [[nodiscard]] ProcessGraph processGraph() const;
     [[nodiscard]] bool replaceDesign(const ProcessDesign& design, QString* error);
     void clear();
@@ -69,6 +70,7 @@ public:
 
 signals:
     void designAboutToBeReplaced();
+    void unitsAboutToBeRemoved();
     void topologyChanged();
     void geometryChanged();
 
