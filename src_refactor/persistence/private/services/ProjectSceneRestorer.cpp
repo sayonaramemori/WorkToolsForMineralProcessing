@@ -20,21 +20,25 @@ ProductLineItem* findProduct(const QHash<QString, ProductLineItem*>& products,
 }
 }
 
-bool ProjectSceneRestorer::restore(const project_serialization::ProjectData& data,
-                                   FlowsheetScene& scene, QString* error) {
+bool ProjectSceneRestorer::restore(const ProcessDesign& design,
+                                   FlowsheetScene& destination, QString* error) {
+    // Transfer the completed item trees only after every link is restored.
+    FlowsheetScene scene;
     const QSignalBlocker blocker(&scene);
-    scene.clear();
+    const auto& data = design.graph;
+    const auto& layout = design.layout;
     QHash<QString, FlotationUnitItem*> units;
     QHash<QString, ProductLineItem*> products;
     QHash<QString, MergeJunctionItem*> merges;
     for (const auto& item : data.units) {
-        auto* unit = new FlotationUnitItem(item.unit); scene.addItem(unit);
-        units.insert(item.unit.id, unit);
+        auto* unit = new FlotationUnitItem(design.materialize(item)); scene.addItem(unit);
+        units.insert(item.id, unit);
+        const auto lengths = layout.units.value(item.id).terminalLengths;
         for (auto* product : unit->products()) {
             products.insert(product->streamId(), product);
             const QString key = productSideSuffix(product->side()).mid(1);
-            if (item.terminalLengths.contains(key))
-                product->setTerminalLength(item.terminalLengths.value(key));
+            if (lengths.contains(key))
+                product->setTerminalLength(lengths.value(key));
         }
     }
     for (const auto& item : data.connections) {
@@ -43,17 +47,18 @@ bool ProjectSceneRestorer::restore(const project_serialization::ProjectData& dat
         if (!source || !target || !scene.connectProductDirect(source, target->inputLine())) {
             setError(error, QString("无法重建普通连接：%1").arg(item.sourceStreamId)); return false;
         }
-        source->setManualRouteY(item.routeY);
+        source->setManualRouteY(layout.routes.value(item.sourceStreamId).y);
     }
     for (const auto& item : data.productMerges) {
         auto* first = findProduct(products, item.streamIds[0]);
         auto* second = findProduct(products, item.streamIds[1]);
-        if (merges.contains(item.id) || units.contains(item.id) || !first || !second) {
+        if (merges.contains(item.id + ":output") || units.contains(item.id) || !first || !second) {
             setError(error, QString("无法重建产品合流：%1").arg(item.id)); return false;
         }
         auto* merge = scene.mergeProducts(first, second, item.id);
         if (!merge) { setError(error, QString("产品合流状态冲突：%1").arg(item.id)); return false; }
-        merges.insert(item.id, merge); merge->setManualMergeY(item.mergeY);
+        merges.insert(merge->outputStreamId(), merge);
+        if (layout.mergeYs.contains(item.id)) merge->setManualMergeY(layout.mergeYs.value(item.id));
         for (int index = 2; index < item.streamIds.size(); ++index) {
             if (!scene.addProductToMerge(findProduct(products, item.streamIds[index]), merge)) {
                 setError(error, QString("无法重建产品合流支路：%1").arg(item.streamIds[index]));
@@ -71,47 +76,43 @@ bool ProjectSceneRestorer::restore(const project_serialization::ProjectData& dat
     QSet<QString> feedIds;
     for (const auto& item : data.feedJunctions) {
         auto* target = units.value(item.targetUnitId, nullptr);
-        if (!target || units.contains(item.id) || merges.contains(item.id)
+        if (!target || units.contains(item.id) || merges.contains(item.id + ":output")
             || feedIds.contains(item.id)) {
             setError(error, QString("无法重建入料回流：%1").arg(item.id)); return false;
         }
         FeedJunctionItem* junction = nullptr;
-        if (item.processSourceType == "product") {
-            if (!scene.connectProductDirect(findProduct(products, item.processSourceId),
-                                            target->inputLine())) {
-                setError(error, QString("无法恢复入料汇合的上游产品：%1")
-                                    .arg(item.processSourceId)); return false;
-            }
-        } else if (item.processSourceType == "merge") {
-            if (!scene.connectMergeDirect(merges.value(item.processSourceId, nullptr),
-                                          target->inputLine())) {
-                setError(error, QString("无法恢复入料汇合的上游合流：%1")
-                                    .arg(item.processSourceId)); return false;
+        if (!item.processStream.isEmpty()) {
+            const auto& id = item.processStream;
+            const bool connected = merges.contains(id)
+                ? scene.connectMergeDirect(merges.value(id), target->inputLine())
+                : scene.connectProductDirect(products.value(id), target->inputLine());
+            if (!connected) {
+                setError(error, "无法恢复主入料：" + id); return false;
             }
         }
-        for (int index = 0; index < item.sourceIds.size(); ++index) {
-            const QString connectionId = index == 0 ? item.id : QString{};
-            if (item.sourceTypes[index] == "product")
-                junction = scene.connectRecycle(findProduct(products, item.sourceIds[index]),
-                                                target->inputLine(), connectionId);
-            else
-                junction = scene.connectMergedProduct(merges.value(item.sourceIds[index], nullptr),
-                                                      target->inputLine(), connectionId);
+        for (const auto& id : item.additionalStreams) {
+            const QString connectionId = junction ? QString{} : item.id;
+            junction = merges.contains(id)
+                ? scene.connectMergedProduct(merges.value(id), target->inputLine(), connectionId)
+                : scene.connectRecycle(products.value(id), target->inputLine(), connectionId);
             if (!junction) {
-                setError(error, QString("入料汇合来源状态冲突：%1").arg(item.sourceIds[index]));
-                return false;
+                setError(error, "入料汇合来源状态冲突：" + id); return false;
             }
-            const QString routeId = item.sourceTypes[index] == "product"
-                ? item.sourceIds[index] : item.sourceIds[index] + ":output";
-            if (item.routeXs[index])
-                junction->setManualRouteX(routeId, item.routeXs[index]);
-            if (item.routeYs[index])
-                junction->setManualRouteY(routeId, item.routeYs[index]);
+            const auto route = layout.routes.value(id);
+            if (route.x) junction->setManualRouteX(id, route.x);
+            if (route.y) junction->setManualRouteY(id, route.y);
         }
         junction->setExternalFeed(item.hasExternalFeed);
         feedIds.insert(item.id);
     }
-    scene.resetGeneratedIds(); scene.refreshConnections(); return true;
+    const QSignalBlocker updating(&destination);
+    destination.clear();
+    const auto items = scene.items(Qt::AscendingOrder);
+    for (auto* item : items)
+        if (!item->parentItem()) destination.addItem(item);
+    destination.resetGeneratedIds();
+    destination.refreshConnections();
+    return true;
 }
 
 } // namespace afs

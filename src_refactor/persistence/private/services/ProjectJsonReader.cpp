@@ -1,3 +1,4 @@
+#include "flowio/ProcessJson.h"
 #include "services/ProjectJsonReader.h"
 #include "services/ProjectJsonReadSupport.h"
 #include "services/ProjectFormat.h"
@@ -77,7 +78,7 @@ bool ProjectJsonReader::parse(const QByteArray& contents,
     if (root.value("version") == QJsonValue(LegacyFormatVersion)
         && !upgradeVersion23(root, error)) return false;
     return readSettings(root, data, error)
-        && readGeometry(root, data, error)
+        && ProcessJson::read(root, data.design, error, &data.snapshot)
         && readSharedAnnotations(root, data, error)
         && readScenarios(root, data, error);
 }

@@ -85,7 +85,8 @@ FeedJunctionItem* FlowsheetScene::connectMergedProduct(
     for (auto* product : merge->products())
         sameTopology = sameTopology
             || connectedComponent(product->sourceUnit()).contains(target);
-    if (!sameTopology && !input->sourceProduct() && !input->sourceMerge()
+    // A persisted junction has an explicit ID and may precede its downstream links.
+    if (id.isEmpty() && !sameTopology && !input->sourceProduct() && !input->sourceMerge()
         && !input->feedJunction()) return nullptr;
 
     if (auto* existing = input->feedJunction()) {

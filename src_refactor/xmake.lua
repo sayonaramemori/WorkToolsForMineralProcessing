@@ -2,21 +2,23 @@ set_project("AutoFlotationSheetRefactor")
 set_languages("c++20")
 add_rules("mode.debug", "mode.release")
 
-local headless = {core=true, topology=true, model=true, contracts=true,
+local headless = {process=true, flowio=true, core=true, topology=true, model=true, contracts=true,
                   document=true, calculation=true, controllers=true}
 local layers = {
     {"core"},
     {"topology"},
     {"model", "core", "topology"},
+    {"process", "core", "model", "topology"},
+    {"flowio", "core", "process"},
     {"contracts", "model"},
     {"document", "core", "model", "topology"},
     {"calculation", "contracts", "document", "model", "topology"},
     {"controllers", "core", "calculation", "contracts", "document", "model"},
     {"graphics", "core"},
     {"editor", "contracts", "graphics"},
-    {"adapters", "editor", "graphics", "model"},
+    {"adapters", "process", "editor", "graphics", "model"},
     {"annotations", "core", "document", "editor", "graphics", "topology"},
-    {"persistence", "adapters", "calculation", "core", "document", "editor", "graphics", "model"},
+    {"persistence", "flowio", "process", "adapters", "calculation", "core", "document", "editor", "graphics", "model"},
     {"history", "document", "editor", "persistence"},
     {"clipboard", "annotations", "contracts", "core", "document", "editor", "graphics", "persistence"},
     {"export", "core", "document", "model"},
@@ -77,4 +79,11 @@ target("equipment_test")
     add_frameworks("QtSvg")
     add_deps("app")
     add_files("tests/EquipmentTest.cpp")
+    set_targetdir("build/tests")
+
+target("process_graph_test")
+    set_default(false)
+    add_rules("qt.console")
+    add_deps("flowio", "calculation")
+    add_files("tests/ProcessGraphTest.cpp")
     set_targetdir("build/tests")

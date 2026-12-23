@@ -1,6 +1,6 @@
 #pragma once
 
-#include "services/ProjectSerializationData.h"
+#include "process/ProcessGraph.h"
 
 namespace afs {
 class FlowsheetScene;
@@ -8,7 +8,7 @@ class FlowsheetScene;
 class ProjectSceneRestorer final {
 public:
     ProjectSceneRestorer() = delete;
-    static bool restore(const project_serialization::ProjectData& data,
+    static bool restore(const ProcessDesign& design,
                         FlowsheetScene& scene, QString* errorMessage = nullptr);
 };
 } // namespace afs

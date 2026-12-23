@@ -1,5 +1,4 @@
 #include "services/ProjectSerializer.h"
-#include "adapters/CanvasTopologyBuilder.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
 #include "services/FlowsheetCalculationService.h"
@@ -60,26 +59,18 @@ bool ProjectSerializer::deserialize(FlowsheetScene& scene, FlowsheetDocument& do
     project_serialization::ProjectData data;
     if (!ProjectJsonReader::parse(contents, data, errorMessage)) return false;
 
-    // Build once in an isolated scene so malformed cross-references cannot
-    // destroy the project currently open in the application.
-    FlowsheetScene validationScene;
-    QString validationError;
-    if (!ProjectSceneRestorer::restore(data, validationScene, &validationError)) {
-        setError(errorMessage, QString("项目连接关系无效：%1").arg(validationError)); return false;
-    }
-    if (!ProjectSceneRestorer::restore(data, scene, errorMessage)) return false;
+    if (!ProjectSceneRestorer::restore(data.design, scene, errorMessage)) return false;
     document.replaceProjectData(data.annotations, data.productNames,
                                 data.annotationTextSettings, data.exportStreamOrder);
     document.setComponents(data.components);
     document.replaceScenarios(std::move(data.scenarios), data.currentScenarioIndex);
     if (!data.calculatedScenarioIds.isEmpty()) {
         const int requestedScenario = document.currentScenarioIndex();
-        const auto snapshot = CanvasTopologyBuilder::build(scene);
         for (int index = 0; index < document.scenarios().size(); ++index) {
             if (!data.calculatedScenarioIds.contains(document.scenarios()[index].id)) continue;
             document.setCurrentScenario(index);
             document.setCalculationResult(
-                FlowsheetCalculationService::calculate(snapshot, document));
+                FlowsheetCalculationService::calculate(data.snapshot, document));
         }
         document.setCurrentScenario(requestedScenario);
     }

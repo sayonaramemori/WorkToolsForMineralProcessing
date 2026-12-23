@@ -11,7 +11,9 @@
 #include <QFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include "flowio/ProcessJson.h"
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <cmath>
 
@@ -81,7 +83,40 @@ int main(int argc, char** argv) {
     }
     const auto result = FlowsheetCalculationService::calculate(snapshot, loaded);
     CHECK(result.complete && std::abs(result.values.value("1:feed").dryMass - 30) < 1e-8);
-    for (int i = 1; i < argc; ++i)
-        CHECK(ProjectSerializer::load(restored, loaded, QString::fromLocal8Bit(argv[i]), &error));
+    const auto before = ProjectSerializer::serialize(restored, loaded);
+    auto damaged = QJsonDocument::fromJson(before).object();
+    damaged["connections"] = QJsonArray{QJsonObject{{"source", "1:left"}, {"targetUnit", "missing"}}};
+    CHECK(!ProjectSerializer::deserialize(restored, loaded, QJsonDocument(damaged).toJson(), &error));
+    CHECK(ProjectSerializer::serialize(restored, loaded) == before);
+    for (int i = 1; i < argc; ++i) {
+        QFile file(QString::fromLocal8Bit(argv[i]));
+        CHECK(file.open(QIODevice::ReadOnly));
+        const auto bytes = file.readAll();
+        ProcessDesign original;
+        FlowsheetSnapshot expected;
+        CHECK(ProcessJson::read(QJsonDocument::fromJson(bytes).object(), original, &error, &expected));
+        CHECK(ProjectSerializer::deserialize(restored, loaded, bytes, &error));
+        const auto actual = CanvasTopologyBuilder::build(restored);
+        CHECK(expected.reportStreams == actual.reportStreams);
+        CHECK(expected.graph.streamIds() == actual.graph.streamIds());
+        for (const auto& id : expected.graph.streamIds()) {
+            CHECK(expected.graph.stream(id)->source == actual.graph.stream(id)->source);
+            CHECK(expected.graph.stream(id)->target == actual.graph.stream(id)->target);
+        }
+        const auto captured = CanvasTopologyBuilder::capture(restored);
+        CHECK(original.layout.units.size() == captured.layout.units.size());
+        for (const auto& unit : original.graph.units) {
+            const auto a = original.layout.units.value(unit.id);
+            const auto b = captured.layout.units.value(unit.id);
+            CHECK(a.position == b.position && a.width == b.width && a.bodyHeight == b.bodyHeight);
+            CHECK(a.terminalLengths == b.terminalLengths && a.inputLength == b.inputLength);
+        }
+        CHECK(original.layout.mergeYs == captured.layout.mergeYs);
+        CHECK(original.layout.routes.size() == captured.layout.routes.size());
+        for (auto it = original.layout.routes.cbegin(); it != original.layout.routes.cend(); ++it) {
+            const auto route = captured.layout.routes.value(it.key());
+            CHECK(it->x == route.x && it->y == route.y);
+        }
+    }
     qInfo("Equipment checks passed");
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "annotations/AnnotationTypes.h"
-#include "core/FlotationUnit.h"
+#include "process/ProcessGraph.h"
 #include "document/ComponentDefinition.h"
 #include "document/ExperimentScenario.h"
 #include "document/StreamMeasurement.h"
@@ -14,25 +14,9 @@
 
 namespace afs::project_serialization {
 
-struct UnitData { FlotationUnit unit; QHash<QString, double> terminalLengths; };
-struct DirectConnectionData {
-    QString sourceStreamId; QString targetUnitId; std::optional<double> routeY;
-};
-struct ProductMergeData {
-    QString id; QVector<QString> streamIds; QString targetUnitId;
-    std::optional<double> mergeY;
-};
-struct FeedJunctionData {
-    QString id; QVector<QString> sourceTypes; QVector<QString> sourceIds;
-    QVector<std::optional<double>> routeXs; QVector<std::optional<double>> routeYs;
-    QString targetUnitId; QString processSourceType; QString processSourceId;
-    bool hasExternalFeed{false};
-};
 struct ProjectData {
-    QVector<UnitData> units;
-    QVector<DirectConnectionData> connections;
-    QVector<ProductMergeData> productMerges;
-    QVector<FeedJunctionData> feedJunctions;
+    ProcessDesign design;
+    FlowsheetSnapshot snapshot; // Validated once at the JSON boundary.
     QHash<QString, QString> productNames;
     QHash<QString, AnnotationRecord> annotations;
     QVector<ExperimentScenario> scenarios;
