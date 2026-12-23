@@ -2,9 +2,9 @@
 #include "adapters/CanvasTopologyBuilder.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
-#include "services/ExcelDataExporter.h"
-#include "services/RasterExporter.h"
-#include "services/SvgExporter.h"
+#include "export/ExcelDataExporter.h"
+#include "export/RasterExporter.h"
+#include "export/SvgExporter.h"
 #include "ui/StreamOrderDialog.h"
 
 #include <QFileDialog>

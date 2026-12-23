@@ -1,7 +1,7 @@
 #pragma once
 
 #include "annotations/AnnotationTypes.h"
-#include "services/FlowGroupSnapshot.h"
+#include "clipboard/FlowGroupSnapshot.h"
 #include <memory>
 
 class QGraphicsScene;

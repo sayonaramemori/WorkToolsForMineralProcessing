@@ -1,6 +1,6 @@
 #include "app/MainWindow.h"
 #include "app/ProjectSession.h"
-#include "services/ProjectSerializer.h"
+#include "persistence/ProjectSerializer.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>

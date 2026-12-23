@@ -3,11 +3,11 @@
 #include "graphics/items/FeedJunctionItem.h"
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/items/ProductLineItem.h"
-#include "services/FlowGroupClipboard.h"
-#include "services/FlowGroupSnapshotOperations.h"
-#include "services/FlowTemplateStore.h"
-#include "services/ProjectSerializer.h"
-#include "services/ProjectUndoManager.h"
+#include "clipboard/FlowGroupClipboard.h"
+#include "clipboard/FlowGroupSnapshotOperations.h"
+#include "templates/FlowTemplateStore.h"
+#include "persistence/ProjectSerializer.h"
+#include "history/ProjectUndoManager.h"
 #include <QApplication>
 #include <QSignalSpy>
 #include <QTemporaryDir>

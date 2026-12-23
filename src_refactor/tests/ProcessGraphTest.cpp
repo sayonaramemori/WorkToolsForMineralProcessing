@@ -1,8 +1,8 @@
 #include "process/ProcessCommand.h"
 #include "flowio/ProcessJson.h"
-#include "services/ProjectFormat.h"
+#include "flowio/ProjectFormat.h"
 #include "document/FlowsheetDocument.h"
-#include "services/FlowsheetCalculationService.h"
+#include "calculation/FlowsheetCalculationService.h"
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>

@@ -5,7 +5,7 @@
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/items/MergeJunctionItem.h"
 #include "graphics/items/ProductLineItem.h"
-#include "services/FlowGroupSnapshotOperations.h"
+#include "clipboard/FlowGroupSnapshotOperations.h"
 #include <QApplication>
 #include <QPalette>
 

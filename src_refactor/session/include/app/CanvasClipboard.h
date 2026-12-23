@@ -1,6 +1,6 @@
 #pragma once
-#include "services/FlowGroupClipboard.h"
-#include "services/ReagentClipboard.h"
+#include "clipboard/FlowGroupClipboard.h"
+#include "clipboard/ReagentClipboard.h"
 
 namespace afs {
 class ProjectUndoManager;

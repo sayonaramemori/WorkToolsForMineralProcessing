@@ -2,7 +2,7 @@
 #include "app/MainWindow.h"
 #include "editor/CanvasView.h"
 #include "app/ProjectController.h"
-#include "services/RecentProjectService.h"
+#include "preferences/RecentProjectService.h"
 
 #include <QCloseEvent>
 #include <QFileDialog>

@@ -6,7 +6,7 @@
 #include "app/ProjectController.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
-#include "services/ProjectSerializer.h"
+#include "persistence/ProjectSerializer.h"
 #include "ui/ResultMetricMenu.h"
 #include <QAction>
 #include <QApplication>

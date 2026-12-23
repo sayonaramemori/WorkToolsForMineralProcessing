@@ -4,7 +4,7 @@
 #include "annotations/AnnotationManager.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
-#include "services/ThemeService.h"
+#include "preferences/ThemeService.h"
 #include "ui/AnnotationTextStyleDialog.h"
 #include "ui/OperationLogDock.h"
 #include "ui/TerminalProductDock.h"

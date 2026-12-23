@@ -1,8 +1,8 @@
 #include "app/EquipmentController.h"
 #include "document/FlowsheetDocument.h"
 #include "document/FlowsheetSnapshot.h"
-#include "services/CalculationInputBuilder.h"
-#include "services/FlowsheetCalculationService.h"
+#include "calculation/CalculationInputBuilder.h"
+#include "calculation/FlowsheetCalculationService.h"
 #include <QCoreApplication>
 #include <QDebug>
 #include <cmath>

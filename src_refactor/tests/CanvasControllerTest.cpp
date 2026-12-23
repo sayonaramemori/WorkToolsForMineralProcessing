@@ -1,7 +1,7 @@
 #include "app/ProjectSession.h"
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/items/ProductLineItem.h"
-#include "services/ProjectSerializer.h"
+#include "persistence/ProjectSerializer.h"
 #include <QApplication>
 #include <QSignalSpy>
 #include <QUndoStack>

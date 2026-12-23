@@ -9,7 +9,7 @@
 #include "ui/OperationLogDock.h"
 #include "ui/TerminalProductDock.h"
 #include "ui/WorkspaceSidebar.h"
-#include "services/FlowTemplateStore.h"
+#include "templates/FlowTemplateStore.h"
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QTimer>

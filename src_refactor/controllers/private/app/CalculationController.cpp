@@ -1,6 +1,6 @@
 #include "app/CalculationController.h"
 #include "document/FlowsheetDocument.h"
-#include "services/FlowsheetCalculationService.h"
+#include "calculation/FlowsheetCalculationService.h"
 #include <QTimer>
 #include <algorithm>
 #include <utility>

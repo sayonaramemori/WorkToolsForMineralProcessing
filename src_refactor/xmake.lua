@@ -20,12 +20,13 @@ local layers = {
     {"annotations", "core", "document", "editor", "graphics", "topology"},
     {"persistence", "flowio", "process", "adapters", "calculation", "core", "document", "editor", "graphics", "model"},
     {"history", "document", "editor", "persistence"},
-    {"clipboard", "annotations", "contracts", "core", "document", "editor", "graphics", "persistence"},
+    {"clipboard", "annotations", "core", "document", "editor", "graphics"},
+    {"templates", "clipboard", "contracts", "document", "editor", "graphics", "persistence"},
     {"export", "core", "document", "model"},
     {"preferences"},
     {"ui", "contracts", "core", "model"},
     {"session", "adapters", "annotations", "clipboard", "controllers", "core", "document", "editor", "graphics", "history", "persistence"},
-    {"app", "adapters", "annotations", "calculation", "clipboard", "controllers", "core", "document", "editor", "export", "graphics", "history", "session", "preferences", "ui"},
+    {"app", "adapters", "annotations", "calculation", "clipboard", "controllers", "core", "document", "editor", "export", "graphics", "history", "preferences", "session", "templates", "ui"},
 }
 for _, parts in ipairs(layers) do
     local name = table.remove(parts, 1)
@@ -45,7 +46,7 @@ for _, parts in ipairs(layers) do
             if name == "controllers" then add_files("controllers/include/app/CalculationController.h") end
             if name == "document" then add_files("document/include/document/FlowsheetDocument.h") end
             if name == "editor" then add_files("editor/include/editor/FlowsheetScene.h") end
-            if name == "history" then add_files("history/include/services/ProjectUndoManager.h") end
+            if name == "history" then add_files("history/include/history/ProjectUndoManager.h") end
             if name == "session" then add_files("session/include/app/ProjectController.h") end
             if name == "session" then add_files("session/include/app/CanvasController.h") end
             if name == "ui" then add_files("ui/include/ui/CalculationIssuesDock.h") end
@@ -95,7 +96,7 @@ target("connection_commands_test")
     set_default(false)
     add_rules("qt.widgetapp")
     add_frameworks("QtTest")
-    add_deps("history", "clipboard")
+    add_deps("history", "clipboard", "templates")
     add_files("tests/ConnectionCommandsTest.cpp")
     set_targetdir("build/tests")
 

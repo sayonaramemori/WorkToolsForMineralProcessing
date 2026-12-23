@@ -4,7 +4,7 @@
 #include "app/FlowTemplatePreviewSession.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/CanvasView.h"
-#include "services/FlowTemplateStore.h"
+#include "templates/FlowTemplateStore.h"
 #include "ui/FlowTemplateDock.h"
 #include <QMessageBox>
 #include <QLineF>

@@ -1,6 +1,6 @@
 #include "app/MainWindow.h"
 #include "editor/CanvasView.h"
-#include "services/ProjectUndoManager.h"
+#include "history/ProjectUndoManager.h"
 #include "ui/WorkspaceSidebar.h"
 #include <QAction>
 #include <QKeySequence>

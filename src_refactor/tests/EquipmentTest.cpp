@@ -4,8 +4,8 @@
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
 #include "graphics/items/FlotationUnitItem.h"
-#include "services/FlowsheetCalculationService.h"
-#include "services/ProjectSerializer.h"
+#include "calculation/FlowsheetCalculationService.h"
+#include "persistence/ProjectSerializer.h"
 #include <QAction>
 #include <QApplication>
 #include <QFile>

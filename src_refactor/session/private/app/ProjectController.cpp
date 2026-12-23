@@ -2,7 +2,7 @@
 #include "adapters/CanvasTopologyBuilder.h"
 #include "core/UnitRegistry.h"
 #include "graphics/items/FlotationUnitItem.h"
-#include "services/ProjectSerializer.h"
+#include "persistence/ProjectSerializer.h"
 #include <QUndoStack>
 
 namespace afs {

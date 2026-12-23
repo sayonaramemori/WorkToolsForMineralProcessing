@@ -4,7 +4,7 @@
 #include "document/FlowsheetDocument.h"
 #include "editor/CanvasView.h"
 #include "editor/FlowsheetScene.h"
-#include "services/CalculationDiagnostics.h"
+#include "calculation/CalculationDiagnostics.h"
 #include "ui/CalculationIssuesDock.h"
 #include "ui/TerminalProductDock.h"
 #include "ui/WorkspaceSidebar.h"
