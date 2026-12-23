@@ -29,6 +29,7 @@
 | preferences | 主题、最近项目 | 不写项目格式 |
 | ui | 控件、表格、对话框、预览 | 不读取活动文档或访问项目服务 |
 | controllers | 处理表格命令、计算预览 | 不依赖窗口或停靠面板 |
+| session | ProjectSession 管理项目对象，ProjectController 协调项目切换、保存与恢复 | 不持有窗口、不弹窗、不写用户偏好 |
 | app | 唯一的窗口装配和应用入口 | 不实现求解公式 |
 
 ## 已确定的技术决策
@@ -39,7 +40,7 @@
 |---|---|
 | QtCore | core、model、process、flowio、topology、contracts、document、calculation、controllers |
 | QtGui | 颜色转换、符号绘制、路径等表现细节 |
-| QtWidgets | ui、graphics、editor、annotations、app 及依赖场景的适配器 |
+| QtWidgets | ui、graphics、editor、annotations、session、app 及依赖场景的适配器 |
 | QtSvg | 导出实现和最终链接 |
 
 目标是让项目编解码仅依赖 QtCore。现阶段 persistence 还调用编辑器恢复场景，history 使用场景快照，clipboard 有图元引用，不能视为纯领域库。迁移顺序为先提取纯数据编解码，再替换场景恢复和历史快照。不要给这些过渡模块增加新业务规则。
@@ -52,6 +53,18 @@
 4. 计算接收拓扑快照及测量，生成结果值。预览不写入项目，正式计算由应用层提交。持久化、导出和选择定位均不得成为计算入口的依赖。
 5. 按稳定 ID 关联设备、布局和图形。ProcessUnit 管理类型和端口，UnitLayout 管理坐标与尺寸，ProcessLayout 管理设备布局和手动路线，图元负责显示和交互。目前 FlotationUnit 是兼容载体，既有位置字段随存档保留。禁止在设备定义中存储图元指针。
 6. 画布图元只经 CanvasGeometryHost、CanvasConnectionHost 请求宿主操作。装配层先建文档和场景，后建控制器及视图，退出按相反顺序断开订阅。不要缓存可能在撤销恢复时销毁的图元。
+
+## 项目会话与保存协议
+
+每个窗口拥有一个 [ProjectSession](../src_refactor/session/include/app/ProjectSession.h)。会话按声明顺序构造文档、场景、标注管理器、表格控制器、计算控制器和 [ProjectController](../src_refactor/session/include/app/ProjectController.h)。项目控制器持有撤销管理器。窗口先释放借用这些对象的面板并解绑视图，会话再停止延时提交、移除标注、清空场景。会话也可在 QApplication 下独立运行。
+
+- 装配完显示信号后调用 create(center) 或 open(path, error)。同一窗口切换项目时复用会话内的对象，成功后重建历史基线。禁止跨项目保留图元地址。不同会话分别维护路径、场景、计算状态和历史。
+- 打开文件前由窗口确认是否保存。解析、流程校验和临时场景构建完成后，场景发出 designAboutToBeReplaced，标注管理器才可释放旧图元。失败时保留原路径、文档、场景和历史。最近项目和视口只在成功后更新。
+- 普通拓扑编辑使已有计算失效。加载和历史恢复期间保留按存档重算的方案。控制器更新表格和计算快照后发出 streamsChanged，界面再刷新名称和选择。只修改设备名称可调用 refreshStreams()，无需发出拓扑变更。
+- 标题订阅 stateChanged 并读取 isDirty()。未命名、有待提交编辑或撤销栈偏离保存点，任一条件成立即显示星号。延时合并期间可立即撤销。合并后快照相同则不增加历史记录。关闭、新建和切换前调用 needsSavePrompt()，先提交待处理编辑，再判断是否提示。只有明确放弃或成功保存才可继续。
+- save(path, error) 写入成功后更新路径和保存点。撤销、重做调用 history() 返回的管理器，不直接驱动底层 QUndoStack。当前仍通过场景读取流程与布局并生成完整快照，后续增量撤销见任务 13。
+
+`f91d912` 在 Linux 和 Qt 6.11.1 下通过 21 层直接引用检查、[会话与窗口测试](../src_refactor/tests/ProjectSessionTest.cpp)及其余独立测试。启动检查覆盖空白窗口、仓库中三份 JSON 和历史五路回流样例。按首轮验证记录的临时构建方式重新编译并运行原有 17 组测试，全部通过。
 
 ## 设备扩展协议
 
@@ -68,7 +81,7 @@ python3 validate.py ../tests/v23-project.afs.json ../tests/test.json
 xmake run -P . AutoFlotationSheetRefactor
 ```
 
-Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证程序先运行 check_layers.py，按 xmake.lua 中 layers 的顺序检查直接引用、私有头泄漏及反向依赖，然后构建并运行无界面计算、设备集成和启动测试。静态检查覆盖显式 include，无法证明运行时回调之间没有循环。
+Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证程序先运行 check_layers.py，按 xmake.lua 中 layers 的顺序检查直接引用、私有头泄漏及反向依赖，然后构建并运行无界面计算、流程图、连接编辑、项目会话、设备集成和启动测试。静态检查覆盖显式 include，无法证明运行时回调之间没有循环。
 
 新版应用名和组织名均为 AutoFlotationSheetRefactor，单独存储偏好与模板。已有项目可用“打开”导入。新版保存自定义设备时写入 definitionId 和兼容的内置 kind，缺少配置仍可显示和计算。旧版重新保存可能丢弃新增字段，应使用项目副本进行对照测试。
 
