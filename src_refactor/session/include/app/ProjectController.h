@@ -1,0 +1,35 @@
+#pragma once
+
+#include "services/ProjectUndoManager.h"
+#include <QPointF>
+
+namespace afs {
+class ProjectSession;
+
+class ProjectController final : public QObject {
+    Q_OBJECT
+public:
+    explicit ProjectController(ProjectSession& session);
+    void create(const QPointF& center = {});
+    bool open(const QString& path, QString* error = nullptr);
+    bool save(const QString& path, QString* error = nullptr);
+    const QString& path() const { return m_path; }
+    bool isDirty() const { return m_path.isEmpty() || !m_history.isClean(); }
+    bool needsSavePrompt();
+    ProjectUndoManager& history() { return m_history; }
+    void refreshStreams();
+
+signals:
+    void stateChanged();
+    void streamsChanged();
+    void projectRestored();
+
+private:
+    ProjectSession& m_session;
+    QString m_path;
+    bool m_replacing{false};
+    ProjectUndoManager m_history;
+    void finishReplacement(const QString& path);
+    void checkpoint(const QString& description);
+};
+} // namespace afs

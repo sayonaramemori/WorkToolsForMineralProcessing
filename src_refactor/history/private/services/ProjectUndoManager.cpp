@@ -48,23 +48,31 @@ ProjectUndoManager::ProjectUndoManager(
 
 void ProjectUndoManager::initialize() {
     m_timer->stop();
+    const bool wasPending = std::exchange(m_pending, false);
     m_stack->clear();
     m_currentSnapshot = ProjectSerializer::serialize(m_scene, m_document);
     m_pendingDescription.clear();
+    if (wasPending) emit pendingChanged();
 }
 
 void ProjectUndoManager::scheduleCheckpoint(const QString& description) {
     if (m_restoring || m_currentSnapshot.isEmpty()) return;
     if (!description.isEmpty()) m_pendingDescription = description;
     m_timer->start();
+    if (!m_pending) {
+        m_pending = true;
+        emit pendingChanged();
+    }
 }
 
 void ProjectUndoManager::commitPending() {
     m_timer->stop();
     if (m_restoring || m_currentSnapshot.isEmpty()) return;
+    const bool wasPending = std::exchange(m_pending, false);
     const QByteArray next = ProjectSerializer::serialize(m_scene, m_document);
     if (next == m_currentSnapshot) {
         m_pendingDescription.clear();
+        if (wasPending) emit pendingChanged();
         return;
     }
     const QString description = m_pendingDescription.isEmpty()
@@ -73,6 +81,7 @@ void ProjectUndoManager::commitPending() {
         *this, m_currentSnapshot, next, description));
     m_currentSnapshot = next;
     m_pendingDescription.clear();
+    if (wasPending) emit pendingChanged();
 }
 
 void ProjectUndoManager::undo() {
@@ -99,7 +108,7 @@ void ProjectUndoManager::shutdown() {
     m_currentSnapshot.clear();
 }
 
-bool ProjectUndoManager::isClean() const { return m_stack->isClean(); }
+bool ProjectUndoManager::isClean() const { return !m_pending && m_stack->isClean(); }
 
 bool ProjectUndoManager::restore(const QByteArray& snapshot) {
     m_timer->stop();

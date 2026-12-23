@@ -32,7 +32,8 @@ bool ProjectSerializer::save(const FlowsheetScene& scene, const FlowsheetDocumen
     if (!file.open(QIODevice::WriteOnly)) {
         setError(errorMessage, QString("无法写入项目文件：%1").arg(file.errorString())); return false;
     }
-    if (file.write(serialize(scene, document)) < 0 || !file.commit()) {
+    const auto bytes = serialize(scene, document);
+    if (file.write(bytes) != bytes.size() || !file.commit()) {
         setError(errorMessage, QString("保存项目失败：%1").arg(file.errorString())); return false;
     }
     return true;

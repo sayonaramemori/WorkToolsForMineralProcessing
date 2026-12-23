@@ -1,5 +1,6 @@
 #include "app/MainWindow.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QFont>
 #include <QMessageBox>
@@ -29,8 +30,10 @@ int main(int argc, char* argv[]) {
         for (int delay = 100; delay <= 700; delay += 100) {
             QTimer::singleShot(delay, &app, [] {
                 for (auto* widget : QApplication::topLevelWidgets()) {
-                    if (auto* messageBox = qobject_cast<QMessageBox*>(widget))
-                        messageBox->done(QMessageBox::Discard);
+                    if (auto* messageBox = qobject_cast<QMessageBox*>(widget)) {
+                        if (auto* discard = messageBox->button(QMessageBox::Discard)) discard->click();
+                        else messageBox->reject();
+                    }
                 }
             });
         }

@@ -6,7 +6,7 @@
 #include "editor/CanvasView.h"
 #include "editor/FlowsheetScene.h"
 #include "graphics/items/FlotationUnitItem.h"
-#include "services/ProjectSerializer.h"
+#include "app/ProjectController.h"
 #include "services/ProjectUndoManager.h"
 #include "services/RecentProjectService.h"
 
@@ -22,27 +22,18 @@
 namespace afs {
 
 bool MainWindow::confirmSaveBeforeDestructiveAction() {
-    if (!m_projectDirty) return true;
+    if (!m_project->needsSavePrompt()) return true;
     const auto choice = QMessageBox::warning(this, tr("保存项目"),
         tr("当前项目有未保存的更改，是否先保存？"),
         QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
-    if (choice == QMessageBox::Cancel) return false;
-    return choice != QMessageBox::Save || saveProject();
+    return choice == QMessageBox::Discard || (choice == QMessageBox::Save && saveProject());
 }
 
 void MainWindow::newProject() {
     if (!confirmSaveBeforeDestructiveAction()) return;
-    m_loadingProject = true; m_annotationManager->clearGraphicsItems(); static_cast<FlowsheetScene*>(m_scene)->clear();
-    m_document->replaceProjectData({}, {});
-    m_document->setComponents({{DefaultComponentId, DefaultComponentName}});
-    m_nextUnitId = 1;
-    const QPointF center = m_view->mapToScene(m_view->viewport()->rect().center());
-    m_scene->addItem(new FlotationUnitItem({takeNextUnitId(), center}));
-    static_cast<FlowsheetScene*>(m_scene)->notifyTopologyChanged();
-    m_loadingProject = false; m_projectPath.clear(); m_scene->clearSelection();
-    static_cast<FlowsheetScene*>(m_scene)->refreshAppearance();
-    if (m_undoManager) m_undoManager->clearHistory();
-    setProjectDirty(true); statusBar()->showMessage(tr("已新建空白项目"), 4000);
+    m_project->create(m_view->mapToScene(m_view->viewport()->rect().center()));
+    refreshRecentProjectsMenu();
+    statusBar()->showMessage(tr("已新建空白项目"), 4000);
 }
 
 bool MainWindow::deleteSelectedUnits() {
@@ -74,11 +65,11 @@ bool MainWindow::deleteSelectedUnits() {
 }
 
 bool MainWindow::saveProject() {
-    return m_projectPath.isEmpty() ? saveProjectAs() : saveProjectTo(m_projectPath);
+    return m_project->path().isEmpty() ? saveProjectAs() : saveProjectTo(m_project->path());
 }
 
 bool MainWindow::saveProjectAs() {
-    QString suggestedPath = m_projectPath;
+    QString suggestedPath = m_project->path();
     if (suggestedPath.isEmpty()) suggestedPath = QStringLiteral("flotation-project.afs.json");
     QString path = QFileDialog::getSaveFileName(this, tr("项目另存为"), suggestedPath,
         tr("AutoFlotationSheet 项目 (*.afs.json);;JSON 文件 (*.json)"));
@@ -89,14 +80,11 @@ bool MainWindow::saveProjectAs() {
 
 bool MainWindow::saveProjectTo(const QString& path) {
     QString error;
-    if (!ProjectSerializer::save(*static_cast<FlowsheetScene*>(m_scene), *m_document,
-                                 path, &error)) {
+    if (!m_project->save(path, &error)) {
         QMessageBox::warning(this, tr("保存项目失败"), error); return false;
     }
-    m_projectPath = path; setProjectDirty(false);
     RecentProjectService::addProject(path);
     refreshRecentProjectsMenu();
-    if (m_undoManager) m_undoManager->markClean();
     statusBar()->showMessage(tr("项目已保存：%1").arg(path), 8000); return true;
 }
 
@@ -112,7 +100,7 @@ bool MainWindow::openProject(const QString& path) {
 }
 
 bool MainWindow::loadProjectFromPath(const QString& path) {
-    if (QFileInfo(path).absoluteFilePath() == QFileInfo(m_projectPath).absoluteFilePath()) {
+    if (QFileInfo(path).absoluteFilePath() == QFileInfo(m_project->path()).absoluteFilePath()) {
         statusBar()->showMessage(tr("当前已打开此项目：%1").arg(path), 4000);
         return true;
     }
@@ -123,21 +111,12 @@ bool MainWindow::loadProjectFromPath(const QString& path) {
         return false;
     }
     if (!confirmSaveBeforeDestructiveAction()) return false;
-    m_annotationManager->clearGraphicsItems();
-    QString error; m_loadingProject = true;
-    const bool loaded = ProjectSerializer::load(*static_cast<FlowsheetScene*>(m_scene),
-                                                *m_document, path, &error);
-    m_loadingProject = false;
-    if (!loaded) {
-        m_annotationManager->synchronize();
+    QString error;
+    if (!m_project->open(path, &error)) {
         QMessageBox::warning(this, tr("导入项目失败"), error); return false;
     }
-    m_projectPath = path;
     RecentProjectService::addProject(path);
     refreshRecentProjectsMenu();
-    if (m_undoManager) { m_undoManager->clearHistory(); m_undoManager->markClean(); }
-    setProjectDirty(false); updateNextUnitId(); m_scene->clearSelection();
-    static_cast<FlowsheetScene*>(m_scene)->refreshAppearance();
     const QRectF bounds = m_scene->itemsBoundingRect().adjusted(-60, -60, 60, 60);
     if (!bounds.isEmpty()) m_view->fitInView(bounds, Qt::KeepAspectRatio);
     statusBar()->showMessage(tr("项目已导入：%1").arg(path), 8000);
@@ -165,8 +144,8 @@ void MainWindow::refreshRecentProjectsMenu() {
         auto* action = m_recentProjectsMenu->addAction(label);
         action->setToolTip(path);
         action->setStatusTip(path);
-        action->setCheckable(!m_projectPath.isEmpty());
-        action->setChecked(info.absoluteFilePath() == QFileInfo(m_projectPath).absoluteFilePath());
+        action->setCheckable(!m_project->path().isEmpty());
+        action->setChecked(info.absoluteFilePath() == QFileInfo(m_project->path()).absoluteFilePath());
         connect(action, &QAction::triggered, this, [this, path] { loadProjectFromPath(path); });
     }
     m_recentProjectsMenu->addSeparator();
@@ -187,22 +166,16 @@ void MainWindow::refreshRecentProjectsMenu() {
     });
 }
 
-void MainWindow::setProjectDirty(bool dirty) {
-    m_projectDirty = dirty;
-    const QString name = m_projectPath.isEmpty() ? tr("未命名项目")
-                                                  : QFileInfo(m_projectPath).fileName();
+void MainWindow::refreshProjectTitle() {
+    const QString name = m_project->path().isEmpty() ? tr("未命名项目")
+                                                  : QFileInfo(m_project->path()).fileName();
     setWindowTitle(tr("浮选单元编辑器 · %1%2")
-        .arg(name, m_projectDirty ? QStringLiteral(" *") : QString()));
+        .arg(name, m_project->isDirty() ? QStringLiteral(" *") : QString()));
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (!m_projectDirty) { event->accept(); return; }
-    const auto choice = QMessageBox::warning(this, tr("保存项目"),
-        tr("当前项目有未保存的更改，是否在退出前保存？"),
-        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
-    if (choice == QMessageBox::Cancel) event->ignore();
-    else if (choice == QMessageBox::Save) saveProject() ? event->accept() : event->ignore();
-    else event->accept();
+    if (confirmSaveBeforeDestructiveAction()) event->accept();
+    else event->ignore();
 }
 
 } // namespace afs

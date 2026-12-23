@@ -175,6 +175,7 @@ bool FlowsheetScene::replaceDesign(const ProcessDesign& design, QString* error) 
             for (auto* m : f->recycleMerges()) apply(m->outputStreamId());
         }
     }
+    emit designAboutToBeReplaced();
     const QSignalBlocker block(this);
     clear();
     m_graph = design.graph;

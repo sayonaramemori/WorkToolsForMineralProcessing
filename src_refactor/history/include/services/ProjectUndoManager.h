@@ -31,6 +31,7 @@ public:
     // destroyed. It cancels delayed snapshot work that could otherwise run
     // while Qt is tearing down the window.
     void shutdown();
+    [[nodiscard]] bool hasPending() const { return m_pending; }
     [[nodiscard]] bool isClean() const;
     [[nodiscard]] QUndoStack* stack() const { return m_stack; }
 
@@ -39,6 +40,7 @@ public slots:
     void redo();
 
 signals:
+    void pendingChanged();
     void restoreFailed(const QString& message);
 
 private:
@@ -49,6 +51,7 @@ private:
     QTimer* m_timer;
     QByteArray m_currentSnapshot;
     QString m_pendingDescription;
+    bool m_pending{false};
     bool m_restoring{false};
     std::function<void()> m_beforeRestore;
     std::function<void()> m_afterRestore;

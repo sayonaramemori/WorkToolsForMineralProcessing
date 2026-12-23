@@ -68,6 +68,7 @@ public:
     void notifyRouteChanged() override;
 
 signals:
+    void designAboutToBeReplaced();
     void topologyChanged();
     void geometryChanged();
 

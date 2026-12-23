@@ -1,3 +1,4 @@
+#include "app/ProjectSession.h"
 #include "core/UnitRegistry.h"
 #include "app/MainWindow.h"
 #include "app/CalculationController.h"
@@ -30,7 +31,13 @@
 namespace afs {
 
 MainWindow::MainWindow() {
-    m_scene = new FlowsheetScene(this);
+    m_session = std::make_unique<ProjectSession>(this);
+    m_project = &m_session->project;
+    m_undoManager = &m_project->history();
+    m_scene = &m_session->scene;
+    m_document = &m_session->document;
+    m_annotationManager = &m_session->annotations;
+    m_calculationController = &m_session->calculations;
     m_scene->setSceneRect(-900, -600, 1800, 1200);
     m_view = new CanvasView(m_scene, this);
     m_view->setRenderHints(QPainter::Antialiasing);
@@ -43,16 +50,11 @@ MainWindow::MainWindow() {
     m_selectionStatusLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     statusBar()->addPermanentWidget(m_selectionStatusLabel, 1);
 
-    m_document = new FlowsheetDocument(this);
-    m_annotationManager = new AnnotationManager(
-        *static_cast<FlowsheetScene*>(m_scene), *m_document, this);
     m_view->setVerticalNudgeHandler([this](qreal delta) {
         return m_annotationManager->nudgeSelectedReagents(delta);
     });
     m_view->setDeleteHandler([this] { return deleteSelectedUnits(); });
-    m_tableController = new TerminalTableController(*m_document, this);
-    m_terminalDock = new TerminalProductDock(*m_tableController, this);
-    m_calculationController = new CalculationController(*m_document, this);
+    m_terminalDock = new TerminalProductDock(m_session->table, this);
     connect(m_calculationController, &CalculationController::stateChanged,
             m_terminalDock, &TerminalProductDock::setCalculationState);
     connect(m_terminalDock, &TerminalProductDock::calculationExplanationRequested, this, [this] {
@@ -65,14 +67,15 @@ MainWindow::MainWindow() {
             [this](const QString& message) {
                 if (!message.isEmpty()) appendOperationLog(message);
             });
-    connect(static_cast<FlowsheetScene*>(m_scene), &FlowsheetScene::topologyChanged,
-            this, [this] { refreshTerminalProducts(); });
-    connect(static_cast<FlowsheetScene*>(m_scene), &FlowsheetScene::topologyChanged,
-            this, [this] { setProjectDirty(); });
-    connect(static_cast<FlowsheetScene*>(m_scene), &FlowsheetScene::geometryChanged,
-            this, [this] { setProjectDirty(); });
-    connect(m_document, &FlowsheetDocument::projectChanged,
-            this, [this] { setProjectDirty(); });
+    connect(m_project, &ProjectController::streamsChanged, this, [this] {
+        refreshProductNames();
+        syncCanvasSelectionToTable();
+    });
+    connect(m_project, &ProjectController::projectRestored, this, [this] {
+        updateNextUnitId();
+        refreshSelectionStatus();
+    });
+    connect(m_project, &ProjectController::stateChanged, this, &MainWindow::refreshProjectTitle);
     connect(m_scene, &QGraphicsScene::selectionChanged,
             this, [this] { syncCanvasSelectionToTable(); });
     connect(m_terminalDock, &TerminalProductDock::streamRequested, this,
@@ -102,44 +105,24 @@ MainWindow::MainWindow() {
 
     const auto undoActions = createToolbar();
 
-    addEquipment("flotation");
+    m_project->create(m_view->mapToScene(m_view->viewport()->rect().center()));
     refreshScenarioUi();
-    refreshTerminalProducts();
     applyTheme(ThemeService::loadDarkPreference(), false);
-    setWindowTitle(tr("浮选单元编辑器"));
-    setProjectDirty(true);
     resize(1440, 900);
-    m_undoManager = new ProjectUndoManager(
-        *static_cast<FlowsheetScene*>(m_scene), *m_document,
-        [this] {
-            m_loadingProject = true;
-            m_annotationManager->clearGraphicsItems();
-            m_scene->clearSelection();
-        },
-        [this] {
-            m_loadingProject = false;
-            updateNextUnitId();
-            static_cast<FlowsheetScene*>(m_scene)->refreshAppearance();
-            refreshSelectionStatus();
-            setProjectDirty(true);
-        }, this);
-    connect(static_cast<FlowsheetScene*>(m_scene), &FlowsheetScene::topologyChanged,
-            m_undoManager, [this] { m_undoManager->scheduleCheckpoint("编辑流程拓扑"); });
-    connect(static_cast<FlowsheetScene*>(m_scene), &FlowsheetScene::geometryChanged,
-            m_undoManager, [this] { m_undoManager->scheduleCheckpoint("调整流程图"); });
-    connect(m_document, &FlowsheetDocument::projectChanged,
-            m_undoManager, [this] { m_undoManager->scheduleCheckpoint("编辑项目数据"); });
     connect(m_undoManager, &ProjectUndoManager::restoreFailed, this,
             [this](const QString& error) {
                 QMessageBox::warning(this, tr("撤销失败"), error);
             });
-    undoActions.undo->setEnabled(false);
-    undoActions.redo->setEnabled(false);
-    connect(m_undoManager->stack(), &QUndoStack::canUndoChanged,
-            undoActions.undo, &QAction::setEnabled);
-    connect(m_undoManager->stack(), &QUndoStack::canRedoChanged,
-            undoActions.redo, &QAction::setEnabled);
-    m_undoManager->initialize();
+    const auto refreshHistoryActions = [this, undoActions] {
+        const auto* stack = m_undoManager->stack();
+        const bool pending = m_undoManager->hasPending();
+        undoActions.undo->setEnabled(pending || stack->canUndo());
+        undoActions.redo->setEnabled(!pending && stack->canRedo());
+    };
+    connect(m_undoManager, &ProjectUndoManager::pendingChanged, this, refreshHistoryActions);
+    connect(m_undoManager->stack(), &QUndoStack::canUndoChanged, this, refreshHistoryActions);
+    connect(m_undoManager->stack(), &QUndoStack::canRedoChanged, this, refreshHistoryActions);
+    refreshHistoryActions();
     statusBar()->showMessage(
         tr("单击选择，拖动图元；滚轮缩放画布，按住鼠标中键拖动画布"));
 }
@@ -160,26 +143,11 @@ MainWindow::~MainWindow() {
     m_propertiesDock = nullptr; m_issuesDock = nullptr; m_templatesDock = nullptr;
     // The preview view has been destroyed; its independent scene can now go.
     m_templatePreview.reset();
-    // Do not leave QObject to choose the destruction order here. The dock
-    // models, annotation manager and undo stack all retain non-owning
-    // references to the document and/or scene. In an imported project those
-    // references can still carry queued model state while QMainWindow tears
-    // down its child widgets. Dispose of each dependency while its owners are
-    // unquestionably alive, then detach the scene from the view.
-    if (m_undoManager) {
-        m_undoManager->shutdown();
-        delete m_undoManager;
-        m_undoManager = nullptr;
-    }
-
-    delete m_calculationController;
-    m_calculationController = nullptr;
+    // Release the views before their borrowed session objects.
     if (m_terminalDock) {
         delete m_terminalDock;
         m_terminalDock = nullptr;
     }
-    delete m_tableController;
-    m_tableController = nullptr;
     if (m_operationLog) {
         delete m_operationLog;
         m_operationLog = nullptr;
@@ -189,23 +157,8 @@ MainWindow::~MainWindow() {
         delete m_workspaceSidebar; m_workspaceSidebar = nullptr;
     }
 
-    if (m_annotationManager) {
-        if (m_scene) m_scene->removeEventFilter(m_annotationManager);
-        m_annotationManager->clearGraphicsItems();
-        delete m_annotationManager;
-        m_annotationManager = nullptr;
-    }
-    if (m_scene) {
-        m_scene->clear();
-        if (m_view) m_view->setScene(nullptr);
-        delete m_scene;
-        m_scene = nullptr;
-    }
-    if (m_document) {
-        m_document->disconnect();
-        delete m_document;
-        m_document = nullptr;
-    }
+    m_view->setScene(nullptr);
+    m_session.reset();
 }
 
 } // namespace afs

@@ -1,3 +1,4 @@
+#include "app/ProjectController.h"
 #include "app/MainWindow.h"
 #include "app/FlowTemplatePreviewSession.h"
 #include "document/FlowsheetDocument.h"
@@ -39,9 +40,8 @@ void MainWindow::setupWorkspaceTools() {
     });
     connect(m_propertiesDock, &ObjectPropertiesDock::unitNameEdited, this, [this, scene](const QString& object, const QString& name) {
         if (!CanvasProperties::renameUnit(*scene, object, name)) return;
-        setProjectDirty();
         m_undoManager->scheduleCheckpoint(tr("修改单元名称"));
-        refreshStreamDescriptions();
+        m_project->refreshStreams();
         refreshCalculationIssues();
     });
     connect(m_propertiesDock, &ObjectPropertiesDock::nameEdited, this, [this, scene](const QString& object, const QString& name) {

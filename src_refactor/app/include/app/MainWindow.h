@@ -25,6 +25,8 @@ class TerminalProductDock;
 class AnnotationManager;
 class OperationLogDock;
 class ProjectUndoManager;
+class ProjectController;
+class ProjectSession;
 class ObjectPropertiesDock;
 class CalculationIssuesDock;
 class FlowTemplateDock;
@@ -59,14 +61,12 @@ private:
     FlowsheetDocument* m_document{nullptr};
     TerminalProductDock* m_terminalDock{nullptr};
     CalculationController* m_calculationController{nullptr};
-    TerminalTableController* m_tableController{nullptr};
     AnnotationManager* m_annotationManager{nullptr};
     bool m_darkTheme{false};
-    bool m_projectDirty{false};
-    bool m_loadingProject{false};
     bool m_selectingGraphicsFromTable{false};
     int m_nextUnitId{1};
-    QString m_projectPath;
+    std::unique_ptr<ProjectSession> m_session;
+    ProjectController* m_project;
     QComboBox* m_scenarioCombo{nullptr};
     QLabel* m_selectionStatusLabel{nullptr};
     OperationLogDock* m_operationLog{nullptr};
@@ -123,8 +123,6 @@ private:
     void exportExcelData();
     void editExcelExportOrder();
     void applyTheme(bool dark, bool saveSetting = true);
-    void refreshTerminalProducts();
-    void refreshStreamDescriptions();
     void refreshProductNames();
     void editAnnotationTextStyle();
     void syncCanvasSelectionToTable();
@@ -135,7 +133,7 @@ private:
     void renameScenario();
     void deleteScenario();
     void compareScenarios();
-    void setProjectDirty(bool dirty = true);
+    void refreshProjectTitle();
     void appendOperationLog(const QString& message);
 };
 

@@ -19,6 +19,7 @@ with TemporaryDirectory() as sandbox:
     subprocess.run(['xmake', 'build', '-P', '.', '-a'], cwd=root, check=True)
     run(root / 'build/tests' / ('headless_test' + extension))
     run(root / 'build/tests' / ('connection_commands_test' + extension))
+    run(root / 'build/tests' / ('project_session_test' + extension))
     run(root / 'build/tests' / ('process_graph_test' + extension), *fixtures)
     run(root / 'build/tests' / ('equipment_test' + extension), *fixtures)
     app = root / 'build/bin' / ('AutoFlotationSheetRefactor' + extension)

@@ -14,21 +14,6 @@
 
 namespace afs {
 
-void MainWindow::refreshTerminalProducts() {
-    // Import emits topologyChanged so views can rebuild their snapshots, but
-    // the imported scenarios have just been recalculated and must be retained.
-    if (!m_loadingProject) m_document->invalidateAllCalculations();
-    refreshStreamDescriptions();
-}
-
-void MainWindow::refreshStreamDescriptions() {
-    auto snapshot = CanvasTopologyBuilder::build(*static_cast<FlowsheetScene*>(m_scene));
-    m_tableController->setStreams(snapshot.reportStreams);
-    m_calculationController->setSnapshot(std::move(snapshot));
-    refreshProductNames();
-    syncCanvasSelectionToTable();
-}
-
 void MainWindow::refreshProductNames() {
     for (auto* item : m_scene->items()) {
         if (auto* unit = dynamic_cast<FlotationUnitItem*>(item)) {
