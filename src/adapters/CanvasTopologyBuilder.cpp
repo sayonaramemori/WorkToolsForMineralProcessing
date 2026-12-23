@@ -94,7 +94,7 @@ FlowsheetSnapshot CanvasTopologyBuilder::build(const FlowsheetScene& scene) {
                                     topology::PortRef{unit->unit().id, topology::PortKind::Feed}});
             result.reportStreams.append({
                 unit->unit().id + ":feed",
-                QString("单元 %1 主入料（无回流）").arg(unit->unit().id),
+                QString("%1 主入料（无回流）").arg(unit->unit().label()),
                 false, false, true, false, {unit->unit().id}});
         }
         const auto products = unit->products();
@@ -116,8 +116,8 @@ FlowsheetSnapshot CanvasTopologyBuilder::build(const FlowsheetScene& scene) {
             }
             result.graph.addStream({product->streamId(),
                                     topology::PortRef{unit->unit().id, sourcePort}, target});
-            QString displayName = QString("单元 %1 - %2产品")
-                                      .arg(unit->unit().id, productDisplayLabel(*unit, side));
+            QString displayName = QString("%1 - %2产品")
+                                      .arg(unit->unit().label(), productDisplayLabel(*unit, side));
             StreamDescriptor descriptor{
                 product->streamId(),
                 displayName,
@@ -129,16 +129,16 @@ FlowsheetSnapshot CanvasTopologyBuilder::build(const FlowsheetScene& scene) {
                 descriptor.feed = processFeed;
                 descriptor.recycle = !processFeed;
                 descriptor.displayName += processFeed
-                    ? QString("（单元 %1 主入料）").arg(feed->targetUnit()->unit().id)
-                    : QString("（回流至单元 %1）").arg(feed->targetUnit()->unit().id);
+                    ? QString("（%1 主入料）").arg(feed->targetUnit()->unit().label())
+                    : QString("（回流至%1）").arg(feed->targetUnit()->unit().label());
             } else if (auto* merge = product->mergeJunction(); merge && merge->feedJunction()) {
                 auto* feed = merge->feedJunction();
                 const bool processFeed = feed->processMerge() == merge;
                 descriptor.feed = processFeed;
                 descriptor.recycle = !processFeed;
             } else if (product->targetUnit()) {
-                descriptor.displayName += QString("（单元 %1 主入料）")
-                                              .arg(product->targetUnit()->unit().id);
+                descriptor.displayName += QString("（%1 主入料）")
+                                              .arg(product->targetUnit()->unit().label());
             }
             descriptor.ownerIds.append(unit->unit().id);
             if (product->targetUnit()) descriptor.ownerIds.append(product->targetUnit()->unit().id);
@@ -169,11 +169,11 @@ FlowsheetSnapshot CanvasTopologyBuilder::build(const FlowsheetScene& scene) {
             descriptor.feed = processFeed;
             descriptor.recycle = !processFeed;
             descriptor.displayName += processFeed
-                ? QString("（单元 %1 主入料）").arg(feed->targetUnit()->unit().id)
-                : QString("（回流至单元 %1）").arg(feed->targetUnit()->unit().id);
+                ? QString("（%1 主入料）").arg(feed->targetUnit()->unit().label())
+                : QString("（回流至%1）").arg(feed->targetUnit()->unit().label());
         } else if (merge->targetUnit()) {
-            descriptor.displayName += QString("（单元 %1 主入料）")
-                                          .arg(merge->targetUnit()->unit().id);
+            descriptor.displayName += QString("（%1 主入料）")
+                                          .arg(merge->targetUnit()->unit().label());
         }
         descriptor.ownerIds.append(merge->id());
         if (merge->targetUnit()) descriptor.ownerIds.append(merge->targetUnit()->unit().id);
@@ -188,7 +188,7 @@ FlowsheetSnapshot CanvasTopologyBuilder::build(const FlowsheetScene& scene) {
                                     topology::PortRef{junction->id(), topology::PortKind::MergeInput}});
             result.reportStreams.append({
                 junction->externalFeedStreamId(),
-                QString("单元 %1 主入料（不含回流）").arg(junction->targetUnit()->unit().id),
+                QString("%1 主入料（不含回流）").arg(junction->targetUnit()->unit().label()),
                 false, false, true, false,
                 {junction->id(), junction->targetUnit()->unit().id}});
         }
@@ -198,7 +198,7 @@ FlowsheetSnapshot CanvasTopologyBuilder::build(const FlowsheetScene& scene) {
                                                   topology::PortKind::Feed}});
         result.reportStreams.append({
             junction->outputStreamId(),
-            QString("单元 %1 总入料（含回流）").arg(junction->targetUnit()->unit().id),
+            QString("%1 总入料（含回流）").arg(junction->targetUnit()->unit().label()),
             false, false, true, false,
             {junction->id(), junction->targetUnit()->unit().id}});
     }

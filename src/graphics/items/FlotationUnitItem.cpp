@@ -32,6 +32,7 @@ QString defaultPoolLabel(afs::UnitKind kind) {
 namespace afs {
 
 FlotationUnitItem::FlotationUnitItem(FlotationUnit unit) : m_unit(std::move(unit)) {
+    setToolTip(m_unit.label().toHtmlEscaped());
     setPos(m_unit.position);
     setFlags(ItemIsMovable | ItemIsSelectable | ItemSendsGeometryChanges);
     setCursor(Qt::OpenHandCursor);
@@ -97,7 +98,33 @@ QPointF FlotationUnitItem::inputAnchorScenePosition() const {
     return m_inputLine->mapToScene(m_inputLine->line().p2());
 }
 
+void FlotationUnitItem::setNameVisible(bool visible) {
+    if (m_nameVisible == visible) return;
+    prepareGeometryChange();
+    m_nameVisible = visible;
+    update();
+}
+
+bool FlotationUnitItem::setDisplayName(QString name) {
+    name = name.simplified().left(80);
+    if (m_unit.displayName == name) return false;
+    prepareGeometryChange();
+    m_unit.displayName = std::move(name);
+    setToolTip(m_unit.label().toHtmlEscaped());
+    update();
+    return true;
+}
+
 QRectF FlotationUnitItem::boundingRect() const {
+    return !m_nameVisible || m_unit.displayName.isEmpty() ? symbolBounds() : symbolBounds().united(nameBounds());
+}
+
+QRectF FlotationUnitItem::nameBounds() const {
+    // Leave the central outlet free on three-product and vertical-port symbols.
+    return {6.0, symbolBounds().bottom(), std::max(96.0, symbolWidth() / 2.0 - 16.0), 22.0};
+}
+
+QRectF FlotationUnitItem::symbolBounds() const {
     const double halfWidth = m_unit.width / 2.0;
     if (m_unit.kind == UnitKind::Thickener)
         return ThickenerGeometry::shape(m_unit.width).boundingRect().adjusted(-4, -4, 4, 4);

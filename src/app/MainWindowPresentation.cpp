@@ -68,7 +68,7 @@ void MainWindow::refreshSelectionStatus() {
         return;
     }
     QString text = tr("当前已选中：“%1 %2”")
-        .arg(unitTypeName(selectedUnit->unit().kind), selectedUnit->unit().id);
+        .arg(unitTypeName(selectedUnit->unit().kind), selectedUnit->unit().displayName.isEmpty() ? selectedUnit->unit().id : selectedUnit->unit().displayName);
     if (selectedUnitCount > 1) text += tr("（共 %1 个单元）").arg(selectedUnitCount);
     m_selectionStatusLabel->setText(text);
 }

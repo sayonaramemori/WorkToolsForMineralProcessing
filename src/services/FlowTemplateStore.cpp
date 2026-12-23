@@ -38,7 +38,17 @@ bool write(const QString& path, const QJsonObject& object, QString* error) {
 }
 }
 FlowTemplateStore::FlowTemplateStore(QString directory) : m_directory(std::move(directory)) {
-    if (m_directory.isEmpty()) m_directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/flow-templates";
+    if (!m_directory.isEmpty()) return;
+    m_directory = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                      .filePath("flow-templates");
+#ifdef Q_OS_LINUX
+    // Some Linux installations place the executable at Qt's AppDataLocation.
+    // Keep existing libraries in place and give new libraries their own path.
+    if (!QDir(m_directory).exists()) {
+        m_directory = QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+                          .filePath("AutoFlotationSheet/flow-templates");
+    }
+#endif
 }
 QString FlowTemplateStore::path(const QString& id) const {
     const QUuid uuid(id);
@@ -64,7 +74,7 @@ QString FlowTemplateStore::save(const QString& name, const flow_group::Snapshot&
     if (pasted.units != snapshot.units.size()) { fail(error, "无法创建完整模板"); return {}; }
     const auto project = QJsonDocument::fromJson(ProjectSerializer::serialize(scene, document)).object();
     const auto id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    if (!QDir().mkpath(m_directory)) { fail(error, "无法创建模板库目录"); return {}; }
+    if (!QDir().mkpath(m_directory)) { fail(error, QString("无法创建模板库目录：%1").arg(m_directory)); return {}; }
     if (!write(path(id), {{"format", "AutoFlotationSheetTemplate"}, {"version", 1}, {"id", id},
                           {"name", name.trimmed()}, {"project", project}}, error)) return {};
     return id;

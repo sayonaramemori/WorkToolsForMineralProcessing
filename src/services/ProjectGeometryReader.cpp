@@ -56,6 +56,13 @@ bool readGeometry(const QJsonObject& root, ProjectData& data, QString* error) {
                 item.unit.leftSplitPercent = split;
             }
         }
+        const auto name = object.value("displayName");
+        if (!name.isUndefined()) {
+            if (!name.isString() || name.toString().size() > 80) {
+                setError(error, "单元名称无效"); return false;
+            }
+            item.unit.displayName = name.toString().simplified();
+        }
         const auto poolLabel = object.value("poolLabel");
         const auto inputLength = object.value("inputLength");
         if (!inputLength.isUndefined()) {
@@ -104,7 +111,6 @@ bool readGeometry(const QJsonObject& root, ProjectData& data, QString* error) {
         }
         data.units.append(std::move(item));
     }
-    if (data.units.isEmpty()) { setError(error, "项目中没有浮选单元"); return false; }
 
     for (const auto& value : connections.toArray()) {
         if (!value.isObject()) { setError(error, "普通连接记录无效"); return false; }

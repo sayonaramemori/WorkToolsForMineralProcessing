@@ -56,12 +56,13 @@ bool readSettings(const QJsonObject& root, ProjectData& data, QString* error) {
         const auto yieldValue = style.value("showOverallYield");
         const auto recoveryValue = style.value("showOverallRecovery");
         const auto productNameValue = style.value("showProductName");
+        const auto unitNames = style.value("showUnitNames");
         const auto labelModeValue = style.value("metricLabelMode");
         if (pointSize < 7 || pointSize > 36 || !bold.isBool()
             || !colorValue.isString() || !massUnitValue.isString()
             || !visibleValue.isBool() || !dryMassValue.isBool() || !gradeValue.isBool()
             || !yieldValue.isBool() || !recoveryValue.isBool() || !productNameValue.isBool()
-            || !labelModeValue.isString()) {
+            || (!unitNames.isUndefined() && !unitNames.isBool()) || !labelModeValue.isString()) {
             setError(error, "项目标注字号、粗体或颜色无效"); return false;
         }
         QColor color;
@@ -88,7 +89,8 @@ bool readSettings(const QJsonObject& root, ProjectData& data, QString* error) {
         data.annotationTextSettings = {pointSize, bold.toBool(), color, massUnit, customMassUnit,
             visibleValue.toBool(), dryMassValue.toBool(), gradeValue.toBool(),
             yieldValue.toBool(), recoveryValue.toBool(), productNameValue.toBool(),
-            labelMode == "symbols" ? MetricLabelMode::Symbols : MetricLabelMode::Chinese};
+            labelMode == "symbols" ? MetricLabelMode::Symbols : MetricLabelMode::Chinese,
+            unitNames.toBool(false)};
     }
     return true;
 }

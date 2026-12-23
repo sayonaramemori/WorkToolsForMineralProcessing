@@ -1,3 +1,5 @@
+#include "core/ChemicalFormula.h"
+#include "ui/FormulaHeader.h"
 #include "ui/ScenarioComparisonDialog.h"
 
 #include "document/StreamDescriptor.h"
@@ -39,7 +41,17 @@ ScenarioComparisonDialog::ScenarioComparisonDialog(
         headers.append(tr("%1 回收率 / %").arg(component.name));
     }
     table->setColumnCount(headers.size());
+    table->setHorizontalHeader(new FormulaHeader(table));
     table->setHorizontalHeaderLabels(headers);
+    int column = 3;
+    for (const auto& component : document.components()) {
+        if (chemical::hasMarkup(component.name)) {
+            const QString name = chemical::html(component.name);
+            table->horizontalHeaderItem(column)->setData(FormulaHeader::HtmlRole, tr("%1 品位 / %").arg(name));
+            table->horizontalHeaderItem(column + 1)->setData(FormulaHeader::HtmlRole, tr("%1 回收率 / %").arg(name));
+        }
+        column += 2;
+    }
     table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(table);

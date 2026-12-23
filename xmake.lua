@@ -156,7 +156,7 @@ target("workspace_tools_interaction_test")
               "tests/cpp/ObjectPropertyChecks.cpp", "tests/cpp/CalculationDiagnosticsChecks.cpp",
               "tests/cpp/CalculationControllerChecks.cpp",
               "tests/cpp/WorkspaceSidebarChecks.cpp", "tests/cpp/WorkspacePanelSelectorChecks.cpp",
-              "tests/cpp/TerminalTableLayoutChecks.cpp",
+              "tests/cpp/TerminalTableLayoutChecks.cpp", "tests/cpp/KeyboardInteractionChecks.cpp",
               "tests/cpp/FlowTemplateChecks.cpp", "tests/cpp/TemplatePreviewChecks.cpp")
     add_application_sources()
     remove_files("src/main.cpp")

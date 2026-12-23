@@ -9,6 +9,7 @@ void runCalculationControllerChecks();
 void runWorkspaceSidebarChecks();
 void runWorkspacePanelSelectorChecks();
 void runTerminalTableLayoutChecks();
+void runKeyboardInteractionChecks();
 void runFlowTemplateChecks(const QString& directory);
 void runTemplatePreviewChecks();
 int main(int argc, char** argv) {
@@ -22,6 +23,7 @@ int main(int argc, char** argv) {
     try {
         runWorkspaceSidebarChecks(); runWorkspacePanelSelectorChecks();
         runTerminalTableLayoutChecks();
+        runKeyboardInteractionChecks();
         runObjectPropertyChecks(); runCalculationDiagnosticsChecks(); runCalculationControllerChecks(); runFlowTemplateChecks(directory.path());
         runTemplatePreviewChecks();
         qInfo() << "All workspace tools interaction checks passed";

@@ -290,6 +290,8 @@ QT_QPA_PLATFORM=offscreen xmake run stream_filter_interaction_test
 
 ## 画布对象复制粘贴
 
+画布的 `Ctrl+A` 在 `CanvasView::keyPressEvent()` 中匹配标准 `SelectAll`，通过场景选择区域一次性选中全部可见、启用且可选择的图元，范围包含视口外对象；不要逐个选中并重复触发选择联动。表格使用 `SelectItems`，画布定位及诊断定位同样只选中当前单元格；方向键、边界、滚动和编辑器光标由 Qt 表格处理，不注册窗口级方向键快捷键。`CellEditorDelegate` 仅拦截单行编辑框中没有光标移动含义的上下键，避免它们冒泡到表格；数值委托继承该行为。表格获得焦点时的 `currentRowChanged` 同步画布定位，程序从画布同步表格时不反向触发导航。回归检查位于 `KeyboardInteractionChecks.cpp`（`workspace_tools_interaction_test`）和 `CanvasViewTest.cpp`。
+
 画布的复制粘贴快捷键只注册一次，由 `MainWindowClipboard` 与流程菜单共用分派入口。选择中包含设备或 `UserNote` 时沿用流程组复制；仅选中一条药剂时调用单条药剂复制。`CanvasClipboardKind` 区分 `Empty`、`FlowGroup` 和 `Reagent`；不支持的选择执行复制后进入 `Empty`，避免再次粘贴上一个对象。单条药剂的右键菜单和快捷键共用 `MainWindowReagents` 命令及 `ReagentClipboard` 值快照；流程组和药剂各自保留内容，右键粘贴药剂不受当前快捷键类型限制。
 
 `FlowGroupClipboard` 保存选中的单元与 `UserNote` 文字快照。复制时不得保存图元指针；粘贴时为文字生成未使用的标注 ID，完整保留文字样式，并与单元共享平移偏移。由 `AnnotationManager` 创建副本文字图元，再选中副本。单独粘贴文字不得发送 `topologyChanged` 或清空计算结果。复制粘贴快捷键仅在画布中生效，保留输入框的普通文本剪贴板操作。

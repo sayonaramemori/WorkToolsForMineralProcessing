@@ -132,6 +132,7 @@ private:
     void editExcelExportOrder();
     void applyTheme(bool dark, bool saveSetting = true);
     void refreshTerminalProducts();
+    void refreshStreamDescriptions();
     void refreshProductNames();
     void editAnnotationTextStyle();
     void syncCanvasSelectionToTable();

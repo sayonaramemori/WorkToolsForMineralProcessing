@@ -22,6 +22,19 @@ void MainWindow::populateDisplayMenu(QMenu* displayMenu, QWidget* controlParent)
     connect(m_annotationsAction, &QAction::toggled, this,
             [this](bool visible) { m_annotationManager->setAnnotationsVisible(visible); });
 
+    auto* unitNames = displayMenu->addAction(tr("显示单元名称"));
+    unitNames->setCheckable(true);
+    unitNames->setChecked(m_document->annotationTextSettings().showUnitNames);
+    connect(unitNames, &QAction::toggled, this, [this](bool visible) {
+        auto settings = m_document->annotationTextSettings();
+        settings.showUnitNames = visible;
+        m_document->setAnnotationTextSettings(settings);
+    });
+    connect(m_document, &FlowsheetDocument::annotationTextSettingsChanged, unitNames, [this, unitNames] {
+        const QSignalBlocker blocker(unitNames);
+        unitNames->setChecked(m_document->annotationTextSettings().showUnitNames);
+    });
+
     auto* metricMenu = new ResultMetricMenu(controlParent);
     connect(metricMenu, &ResultMetricMenu::metricVisibilityChanged,
             m_annotationManager, &AnnotationManager::setMetricVisible);

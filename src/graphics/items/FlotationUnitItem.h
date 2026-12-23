@@ -15,6 +15,8 @@ public:
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
 
     [[nodiscard]] const FlotationUnit& unit() const { return m_unit; }
+    void setNameVisible(bool visible);
+    bool setDisplayName(QString name);
     bool adjustWidth(double delta);
     bool adjustInputLength(double delta);
     [[nodiscard]] double symbolWidth() const {
@@ -30,8 +32,11 @@ protected:
     void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) override;
 
 private:
+    QRectF symbolBounds() const;
+    QRectF nameBounds() const;
     [[nodiscard]] QString poolDisplayLabel() const;
 
+    bool m_nameVisible{false};
     FlotationUnit m_unit;
     class InputLineItem* m_inputLine{nullptr};
     class ProductLineItem* m_leftProduct{nullptr};

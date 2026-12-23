@@ -3,6 +3,9 @@
 #include "graphics/items/ProductLineItem.h"
 #include "graphics/items/FeedJunctionItem.h"
 #include "services/ProjectSerializer.h"
+#include "ui/TerminalProductDock.h"
+#include "ui/TerminalProductTableModel.h"
+#include <QAction>
 #include <QComboBox>
 #include <QLineEdit>
 #include <QPointer>
@@ -11,6 +14,52 @@
 using namespace afs;
 using namespace afs::tests;
 namespace {
+void unitNames() {
+    ToolsUi ui;
+    auto* root = unit(*ui.scene, "1");
+    ui.select(root);
+    ui.document->setDryMass("1:left", 25);
+    ui.document->setProductName("1:left", "精矿");
+    ui.document->setCalculationResult({});
+    ui.undo->initialize();
+    const auto rename = [&](const QString& value) {
+        auto* editor = ui.properties->findChild<QLineEdit*>("propertyUnitName");
+        require(editor, "Unit name editor missing");
+        editor->setText(value);
+        QTest::keyClick(editor, Qt::Key_Return);
+        flush();
+    };
+    rename("  铜粗选  ");
+    auto* model = ui.window.findChild<TerminalProductDock*>()->model();
+    const auto* stream = model->streamAt(model->rowForStreamId("1:left"));
+    require(root->unit().label() == "铜粗选" && stream && stream->displayName.startsWith("铜粗选 - ")
+        && ui.document->measurement("1:left").dryMass == 25 && ui.document->calculationResult()
+        && ui.document->productName("1:left") == "精矿", "Unit rename changed stream identity or results");
+    ui.undo->undo(); flush();
+    require(unit(*ui.scene, "1")->unit().label() == "单元 1", "Unit name undo failed");
+    ui.undo->redo(); flush();
+    root = unit(*ui.scene, "1");
+    require(root->unit().label() == "铜粗选", "Unit name redo failed");
+    QAction* showNames = nullptr;
+    for (auto* action : ui.window.findChildren<QAction*>())
+        if (action->text() == "显示单元名称") showNames = action;
+    require(showNames && !showNames->isChecked(), "New project should hide unit names");
+    const auto hiddenBounds = root->boundingRect();
+    showNames->trigger();
+    require(root->boundingRect().height() > hiddenBounds.height(), "Display menu did not show unit label");
+    FlowsheetScene restored;
+    FlowsheetDocument restoredDocument;
+    QString error;
+    require(ProjectSerializer::deserialize(restored, restoredDocument,
+        ProjectSerializer::serialize(*ui.scene, *ui.document), &error)
+        && restoredDocument.annotationTextSettings().showUnitNames, "Project lost unit label visibility");
+    showNames->trigger();
+    require(root->boundingRect() == hiddenBounds && root->unit().label() == "铜粗选",
+        "Hiding a label changed the stored unit name or canvas bounds");
+    ui.select(root);
+    rename("");
+    require(root->unit().label() == "单元 1", "Clearing unit name lost default label");
+}
 void liveProperties() {
     ToolsUi ui; auto* root = unit(*ui.scene, "1"); ui.select(root);
     auto* step = ui.properties->findChild<QDoubleSpinBox*>("propertyStep");
@@ -101,4 +150,4 @@ void properties() {
     ui.properties->findChild<QDoubleSpinBox*>("property_width")->setFocus();
 }
 }
-void runObjectPropertyChecks() { liveProperties(); properties(); }
+void runObjectPropertyChecks() { unitNames(); liveProperties(); properties(); }

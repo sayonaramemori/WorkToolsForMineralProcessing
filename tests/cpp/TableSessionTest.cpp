@@ -58,6 +58,20 @@ int main(int argc, char** argv) {
     if (measurement("99") || session.submit(EditTableProductName{"a", "旧编辑器提交"})
         || document.measurement("a").dryMass != 30) return 13;
     if (!session.submit(EditTableMeasurement{"replacement", {}, MeasurementField::DryMass, "10"})) return 14;
+    const int copy = document.addScenario("副本", true);
+    if (!session.submit(EditTableComponents{{"Zn", "Pb", "Cu"}})
+        || document.componentIds() != QStringList({"component-2", "component-3", "component-1"}))
+        return 15;
+    if (!session.submit(EditTableComponents{{"Zn", "Pb"}})
+        || !session.submit(EditTableComponents{{"Ag", "Pb", "Zn"}})) return 16;
+    for (int index : {0, copy}) {
+        document.setCurrentScenario(index);
+        const auto values = document.measurement("a");
+        if (document.components().front().name != "Ag"
+            || values.grade(document.components().front().id)
+            || values.grade(document.components().back().id) != 2.0
+            || values.gradeStdDev(document.components().back().id) != 0.1) return 17;
+    }
     qInfo() << "Application table session validation checks passed";
     return 0;
 }

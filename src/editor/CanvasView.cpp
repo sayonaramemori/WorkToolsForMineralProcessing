@@ -1,6 +1,8 @@
 #include "editor/CanvasView.h"
 
 #include <QKeyEvent>
+#include <QKeySequence>
+#include <QPainterPath>
 #include <QMouseEvent>
 #include <QScrollBar>
 #include <QWheelEvent>
@@ -37,6 +39,16 @@ void CanvasView::wheelEvent(QWheelEvent* event) {
 }
 
 void CanvasView::keyPressEvent(QKeyEvent* event) {
+    if (event->matches(QKeySequence::SelectAll) && scene()) {
+        QPainterPath area;
+        area.addRect(scene()->itemsBoundingRect());
+        // Let the scene select visible, enabled, selectable items in one batch,
+        // including items outside the viewport, without repeated UI refreshes.
+        scene()->setSelectionArea(area, Qt::ReplaceSelection,
+                                  Qt::IntersectsItemShape, viewportTransform());
+        event->accept();
+        return;
+    }
     if (event->key() == Qt::Key_Home) {
         fitAllContents();
         event->accept();

@@ -24,11 +24,12 @@ QFont annotationFont(const AnnotationRecord& record,
     return font;
 }
 
-QSizeF laidOutTextSize(const QString& text, const QFont& font) {
+QSizeF laidOutTextSize(const QString& text, const QString& html, const QFont& font) {
     QTextDocument document;
     document.setDocumentMargin(0);
     document.setDefaultFont(font);
-    document.setPlainText(text);
+    if (html.isEmpty()) document.setPlainText(text);
+    else document.setHtml(html);
     return document.size();
 }
 }
@@ -43,7 +44,7 @@ AnnotationItem::AnnotationItem(AnnotationRecord record, QString text)
 
 void AnnotationItem::updateBounds() {
     prepareGeometryChange();
-    const QSizeF content = laidOutTextSize(m_text, annotationFont(m_record, m_textSettings));
+    const QSizeF content = laidOutTextSize(m_text, m_html, annotationFont(m_record, m_textSettings));
     m_bounds = QRectF(0, 0, std::ceil(content.width()) + 20.0,
                       std::ceil(content.height()) + 16.0);
 }
@@ -77,7 +78,8 @@ void AnnotationItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, Q
     QTextDocument document;
     document.setDocumentMargin(0);
     document.setDefaultFont(annotationFont(m_record, m_textSettings));
-    document.setPlainText(m_text);
+    if (m_html.isEmpty()) document.setPlainText(m_text);
+    else document.setHtml(m_html);
     QAbstractTextDocumentLayout::PaintContext context;
     const QColor textColor = m_record.kind == AnnotationKind::UserNote && m_record.noteColor.isValid()
         ? m_record.noteColor
@@ -90,8 +92,9 @@ void AnnotationItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, Q
     painter->restore();
 }
 
-void AnnotationItem::setText(QString text) {
-    if (m_text == text) return;
+void AnnotationItem::setText(QString text, QString html) {
+    if (m_text == text && m_html == html) return;
+    m_html = std::move(html);
     m_text = std::move(text);
     updateBounds();
     update();

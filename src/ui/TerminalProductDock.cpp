@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QKeyEvent>
+#include <QItemSelectionModel>
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -27,10 +28,17 @@ TerminalProductDock::TerminalProductDock(TerminalTableSession& session, QWidget*
     updateSummary();
     setCalculationState({});
 
-    connect(m_table, &QTableView::clicked, this, [this](const QModelIndex& index) {
+    const auto requestStream = [this](const QModelIndex& index) {
         const QModelIndex source = m_filterModel->mapToSource(index);
         if (const auto* stream = m_model->streamAt(source.row()))
             emit streamRequested(stream->streamId);
+    };
+    connect(m_table, &QTableView::clicked, this, requestStream);
+    connect(m_table->selectionModel(), &QItemSelectionModel::currentRowChanged, this,
+            [this, requestStream](const QModelIndex& current) {
+        // Qt handles cell movement, scrolling and editor caret keys. Keep
+        // keyboard row navigation linked to the canvas without stealing focus.
+        if (m_table->hasFocus() && !m_syncingSelection) requestStream(current);
     });
     connect(m_model, &QAbstractItemModel::dataChanged, this, [this] {
         updateSummary();

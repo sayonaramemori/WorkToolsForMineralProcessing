@@ -35,6 +35,18 @@ int checkProjectHistory() {
         || undoDocument.measurement("undo-a:left").dryMass != std::optional<double>(25.0))
         return 48;
 
+    undoManager.undo();
+    for (auto* item : undoScene.items()) {
+        if (auto* unit = dynamic_cast<FlotationUnitItem*>(item)) {
+            undoScene.removeUnit(unit);
+            break;
+        }
+    }
+    undoManager.undo();
+    if (unitCount() != 1) return 82;
+    undoManager.redo();
+    if (unitCount() != 0) return 83;
+
     // Manual merge corridors use scene coordinates. A copied group must offset
     // them with its cloned units, and must retain that relationship when the
     // whole clone is subsequently dragged.

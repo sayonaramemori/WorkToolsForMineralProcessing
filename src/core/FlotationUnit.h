@@ -95,6 +95,11 @@ struct FlotationUnit {
     QString poolLabel;
     std::optional<double> inputLength;
     double ballMillDiameter{64.0};
+    QString displayName;
+
+    [[nodiscard]] QString label() const {
+        return displayName.isEmpty() ? QStringLiteral("单元 %1").arg(id) : displayName;
+    }
 };
 
 } // namespace afs

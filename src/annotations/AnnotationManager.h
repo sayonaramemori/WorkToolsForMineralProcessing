@@ -61,7 +61,7 @@ private:
     qreal m_calculatedResultBorderWidth{ResultBorderStyle::DefaultWidth};
 
     [[nodiscard]] bool anchorForStream(const QString& streamId, QPointF& anchor,
-                                       QPointF& defaultOffset) const;
+                                       QPointF& defaultOffset, qreal* inputEndY = nullptr) const;
     void synchronizeReagents();
     void synchronizeNotes();
     void loadDisplayPreferences();

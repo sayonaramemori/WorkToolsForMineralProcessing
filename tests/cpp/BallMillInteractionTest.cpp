@@ -66,7 +66,8 @@ void testEquipmentCaptions(const QString& directory) {
         // Storage-pool names are inside the vessel, above the liquid wave.
         if (isStoragePool(kind) && !isCylindricalTank(kind)) continue;
         FlowsheetScene scene;
-        scene.addItem(new FlotationUnitItem({"icon", {0, 0}, 180, 100, kind}));
+        auto* icon = new FlotationUnitItem({"icon", {0, 0}, 180, 100, kind});
+        scene.addItem(icon);
         const QString path = directory + QString("/icon-%1.svg").arg(value);
         require(SvgExporter::exportScene(scene, path, "icon"), "Icon export failed");
         QFile svg(path);
@@ -78,6 +79,18 @@ void testEquipmentCaptions(const QString& directory) {
                     QString("Equipment kind %1 still draws a caption").arg(value));
         }
         require(!xml.hasError(), "Invalid icon SVG");
+        if (kind == UnitKind::Flotation) {
+            svg.close();
+            const auto unnamedBounds = icon->boundingRect();
+            icon->setDisplayName("铜粗选");
+            require(icon->boundingRect() == unnamedBounds && SvgExporter::exportScene(scene, path, "icon")
+                && svg.open(QIODevice::ReadOnly) && !svg.readAll().contains(QStringLiteral("铜粗选").toUtf8()),
+                "Unit name is visible by default");
+            svg.close();
+            icon->setNameVisible(true);
+            require(SvgExporter::exportScene(scene, path, "icon") && svg.open(QIODevice::ReadOnly)
+                && svg.readAll().contains(QStringLiteral("铜粗选").toUtf8()), "Named unit missing from SVG");
+        }
     }
 }
 

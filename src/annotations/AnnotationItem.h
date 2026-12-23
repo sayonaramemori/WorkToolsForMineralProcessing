@@ -22,7 +22,7 @@ public:
     [[nodiscard]] QPointF manualOffset() const { return m_record.manualOffset; }
     [[nodiscard]] const QString& text() const { return m_text; }
 
-    void setText(QString text);
+    void setText(QString text, QString html = {});
     void setRecord(AnnotationRecord record);
     void setAnchor(const QPointF& sceneAnchor, const QPointF& defaultOffset);
     void refreshAppearance();
@@ -44,6 +44,7 @@ protected:
 private:
     AnnotationRecord m_record;
     QString m_text;
+    QString m_html;
     QRectF m_bounds;
     QPointF m_anchor;
     bool m_hasAnchor{false};

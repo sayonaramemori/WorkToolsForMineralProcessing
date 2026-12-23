@@ -114,9 +114,21 @@ void FlowsheetDocument::setComponents(QVector<ComponentDefinition> components) {
         if (component.id.isEmpty() || component.name.isEmpty() || ids.contains(component.id)) continue;
         ids.insert(component.id); normalized.append(std::move(component));
     }
-    if (normalized.isEmpty())
+    if (normalized.isEmpty()) {
         normalized.append(ComponentDefinition{DefaultComponentId, DefaultComponentName});
+        ids.insert(DefaultComponentId);
+    }
     if (m_components == normalized) return;
+    const auto previousIds = componentIds();
+    const QSet<QString> retainedIds = ids & QSet<QString>(previousIds.cbegin(), previousIds.cend());
+    for (auto& scenario : m_scenarios) {
+        for (auto& measurement : scenario.measurements) {
+            for (auto it = measurement.components.begin(); it != measurement.components.end();) {
+                if (retainedIds.contains(it.key())) ++it;
+                else it = measurement.components.erase(it);
+            }
+        }
+    }
     m_components = std::move(normalized);
     invalidateAllCalculations(); emit projectChanged(); emit componentsChanged();
 }

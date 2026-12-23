@@ -191,7 +191,7 @@ struct WindowUi {
                           table->visualRect(index).center());
         flushEvents();
         require(currentStream() == id, "Table click changed the selected stream: " + id);
-        require(!table->selectionModel()->selectedRows().isEmpty(), "Table navigation cleared row selection");
+        require(table->selectionModel()->selectedIndexes() == QModelIndexList{index}, "Table navigation did not retain the selected cell");
     }
 
     void clickProduct(const QString& id) {
@@ -246,7 +246,7 @@ void testSelectionAndNavigation(WindowUi& ui) {
     selectCombo(ui.filter, "全部物流");
     ui.clickProduct("C:middle");
     require(ui.currentStream() == "C:middle"
-        && !ui.table->selectionModel()->selectedRows().isEmpty(), "Canvas did not select the matching table row");
+        && ui.table->selectionModel()->isSelected(ui.table->currentIndex()), "Canvas did not select the matching table cell");
     selectCombo(ui.filter, "选中流程关联"); ui.expectStreams({});
     require(calculations.isEmpty(), "Display filtering invalidated calculation results");
     require(ProjectSerializer::serialize(*ui.scene, *ui.document) == before,

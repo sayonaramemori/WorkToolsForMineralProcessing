@@ -73,6 +73,7 @@ QByteArray ProjectJsonWriter::serialize(const FlowsheetScene& scene,
         QJsonObject unitObject{{"id", value.id}, {"x", value.position.x()},
             {"y", value.position.y()}, {"width", value.width}, {"bodyHeight", value.bodyHeight},
             {"kind", project_serialization::unitKindKey(value.kind)}};
+        if (!value.displayName.isEmpty()) unitObject.insert("displayName", value.displayName);
         if (value.inputLength) unitObject.insert("inputLength", *value.inputLength);
         if (value.kind == UnitKind::BallMill)
             unitObject.insert("ballMillDiameter", value.ballMillDiameter);
@@ -194,6 +195,7 @@ QByteArray ProjectJsonWriter::serialize(const FlowsheetScene& scene,
         {"showDryMass", textSettings.showDryMass}, {"showGrade", textSettings.showGrade},
         {"showOverallYield", textSettings.showOverallYield},
         {"showOverallRecovery", textSettings.showOverallRecovery},
+        {"showUnitNames", textSettings.showUnitNames},
         {"showProductName", textSettings.showProductName},
         {"metricLabelMode", textSettings.metricLabelMode == MetricLabelMode::Symbols
              ? "symbols" : "chinese"}};

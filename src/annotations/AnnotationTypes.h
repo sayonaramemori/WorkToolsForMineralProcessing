@@ -45,19 +45,20 @@ struct AnnotationTextSettings {
     bool resultAnnotationsVisible{true};
     bool showDryMass{true};
     bool showGrade{true};
-    bool showOverallYield{false};
-    bool showOverallRecovery{false};
+    bool showOverallYield{true};
+    bool showOverallRecovery{true};
     // Product names are an optional heading for result cards.  Keep this
     // separate from metrics because it is descriptive rather than calculated.
     bool showProductName{false};
     MetricLabelMode metricLabelMode{MetricLabelMode::Chinese};
+    bool showUnitNames{false};
 };
 
 struct ResultAnnotationSettings {
     bool showDryMass{true};
     bool showGrade{true};
-    bool showOverallYield{false};
-    bool showOverallRecovery{false};
+    bool showOverallYield{true};
+    bool showOverallRecovery{true};
     bool showProductName{false};
     int decimalPlaces{2};
     MetricLabelMode labelMode{MetricLabelMode::Chinese};

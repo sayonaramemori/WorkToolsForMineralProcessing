@@ -1,3 +1,5 @@
+#include "core/ChemicalFormula.h"
+#include "ui/FormulaHeader.h"
 #include "ui/TerminalProductTableModel.h"
 #include <QBrush>
 #include <QColor>
@@ -124,23 +126,24 @@ QVariant TerminalProductTableModel::data(const QModelIndex& index, int role) con
 }
 
 QVariant TerminalProductTableModel::headerData(int section, Qt::Orientation orientation, int role) const {
-    if (orientation != Qt::Horizontal || role != Qt::DisplayRole) return {};
+    if (orientation != Qt::Horizontal || (role != Qt::DisplayRole && role != FormulaHeader::HtmlRole))
+        return {};
+    if (section < 0 || section >= columnCount()) return {};
+    const QString id = componentIdForColumn(section);
+    for (const auto& component : m_state.components) {
+        if (component.id != id) continue;
+        const QString suffix = gradeColumn(id) == section ? " / %" : " σ";
+        if (role == Qt::DisplayRole) return component.name + suffix;
+        if (chemical::hasMarkup(component.name)) return chemical::html(component.name) + suffix;
+        return {};
+    }
+    if (role != Qt::DisplayRole) return {};
     if (section == NameColumn) return QString("物流/入料定义");
     if (section == ProductNameColumn) return QString("产品名称");
     if (section == MassColumn) return QString("绝对干质量");
     if (section == MassStdDevColumn
         && m_state.mode == CalculationMode::DataReconciliation)
         return QString("质量 σ");
-    if (isGradeColumn(section)) {
-        const QString id = componentIdForColumn(section);
-        for (const auto& component : m_state.components)
-            if (component.id == id) return QString("%1 / %").arg(component.name);
-    }
-    if (isUncertaintyColumn(section)) {
-        const QString id = componentIdForColumn(section);
-        for (const auto& component : m_state.components)
-            if (component.id == id) return QString("%1 σ").arg(component.name);
-    }
     if (section == statusColumn()) return QString("状态");
     return {};
 }

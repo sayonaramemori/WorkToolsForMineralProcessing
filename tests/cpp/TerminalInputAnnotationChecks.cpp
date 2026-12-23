@@ -88,7 +88,7 @@ int runTerminalAnnotationChecks(TerminalInputContext& context) {
     resultDocument.setCalculationResult(recalculatedResult);
     if (!leftAnnotation->isVisible()) return 77;
     if (!leftAnnotation->text().contains("质量") || !leftAnnotation->text().contains("品位")
-        || leftAnnotation->text().contains("产率")) return 19;
+        || !leftAnnotation->text().contains("产率") || !leftAnnotation->text().contains("回收率")) return 19;
     resultDocument.setAnnotationTextSettings({15, true, QColor("#c03040")});
     if (leftAnnotation->textSettings().pointSize != 15
         || !leftAnnotation->textSettings().bold
@@ -97,6 +97,8 @@ int runTerminalAnnotationChecks(TerminalInputContext& context) {
     const QPointF manuallyPlacedPosition = leftAnnotation->pos();
     const auto savedRecord = resultDocument.annotationRecord("result:calculation:left");
     if (!savedRecord.manuallyPlaced || savedRecord.manualOffset != leftAnnotation->manualOffset()) return 20;
+    annotationManager.setMetricVisible(ResultMetric::OverallYield, false);
+    if (leftAnnotation->text().contains("产率") || !leftAnnotation->text().contains("回收率")) return 21;
     annotationManager.setMetricVisible(ResultMetric::OverallYield, true);
     if (!leftAnnotation->text().contains("产率") || leftAnnotation->pos() != manuallyPlacedPosition) return 21;
     annotationManager.setMetricLabelMode(MetricLabelMode::Symbols);

@@ -10,6 +10,7 @@
 #include "ui/TerminalProductDock.h"
 #include "ui/WorkspaceSidebar.h"
 #include "services/FlowTemplateStore.h"
+#include "services/ProjectUndoManager.h"
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QTimer>
@@ -35,6 +36,13 @@ void MainWindow::setupWorkspaceTools() {
     connect(m_document, &FlowsheetDocument::calculationChanged, this, [this] { refreshCalculationIssues(); });
     connect(m_propertiesDock, &ObjectPropertiesDock::numericEdited, this, [this, scene](const QString& object, const QString& key, double value) {
         if (CanvasProperties::apply(*scene, object, key, value)) schedulePropertyRefresh();
+    });
+    connect(m_propertiesDock, &ObjectPropertiesDock::unitNameEdited, this, [this, scene](const QString& object, const QString& name) {
+        if (!CanvasProperties::renameUnit(*scene, object, name)) return;
+        setProjectDirty();
+        m_undoManager->scheduleCheckpoint(tr("修改单元名称"));
+        refreshStreamDescriptions();
+        refreshCalculationIssues();
     });
     connect(m_propertiesDock, &ObjectPropertiesDock::nameEdited, this, [this, scene](const QString& object, const QString& name) {
         const auto state = CanvasProperties::describe(*scene);

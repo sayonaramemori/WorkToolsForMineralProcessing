@@ -22,7 +22,15 @@ private:
     QSet<QString> m_selectedUnitIds;
 };
 
-class NumberDelegate final : public QStyledItemDelegate {
+class CellEditorDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+};
+
+class NumberDelegate final : public CellEditorDelegate {
 public:
     NumberDelegate(double maximum, QObject* parent);
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem&,

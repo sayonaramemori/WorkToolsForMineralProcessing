@@ -54,6 +54,7 @@ private:
     bool m_columnsManuallyResized{false};
     bool m_applyingColumnWidths{false};
     bool m_columnFitPending{false};
+    bool m_syncingSelection{false};
 
     void setupPanel();
     void updateSummary();

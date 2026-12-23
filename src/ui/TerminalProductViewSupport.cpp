@@ -2,6 +2,7 @@
 #include "ui/TerminalProductTableModel.h"
 
 #include <QDoubleValidator>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QPainter>
 #include <QStyle>
@@ -43,8 +44,21 @@ bool StreamFilterProxyModel::filterAcceptsRow(int row, const QModelIndex& parent
     return stream->recycle;
 }
 
+bool CellEditorDelegate::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::KeyPress && qobject_cast<QLineEdit*>(watched)) {
+        const auto* key = static_cast<QKeyEvent*>(event);
+        if (key->key() == Qt::Key_Up || key->key() == Qt::Key_Down) {
+            // A single-line editor has no vertical caret movement. Consume
+            // these keys so they cannot bubble up and navigate the table.
+            event->accept();
+            return true;
+        }
+    }
+    return QStyledItemDelegate::eventFilter(watched, event);
+}
+
 NumberDelegate::NumberDelegate(double maximum, QObject* parent)
-    : QStyledItemDelegate(parent), m_maximum(maximum) {}
+    : CellEditorDelegate(parent), m_maximum(maximum) {}
 
 QWidget* NumberDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem&,
                                       const QModelIndex&) const {

@@ -52,7 +52,7 @@ bool MainWindow::deleteSelectedUnits() {
     if (selectedUnits.isEmpty()) return false;
     const QString prompt = selectedUnits.size() == 1
         ? tr("确定删除选中的单元“%1”及其相关连接吗？")
-              .arg(selectedUnits.front()->unit().id)
+              .arg(selectedUnits.front()->unit().label())
         : tr("确定删除选中的 %1 个单元及其相关连接吗？").arg(selectedUnits.size());
     if (QMessageBox::question(this, tr("删除浮选单元"), prompt,
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return true;

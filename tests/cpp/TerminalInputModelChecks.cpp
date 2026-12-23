@@ -1,3 +1,4 @@
+#include "ui/FormulaHeader.h"
 #include "app/TerminalTableController.h"
 #include "TerminalInputChecks.h"
 #include "graphics/items/FlotationUnitItem.h"
@@ -88,6 +89,14 @@ int runTerminalModelChecks(TerminalInputContext& context) {
                           "0.05", Qt::EditRole)
         || document.measurement(id).dryMassStdDev != 0.25
         || document.measurement(id).gradeStdDev("component-1") != 0.05) return 80;
+    document.setComponents({{"component-1", "SO_4^{2-}"}, {"component-2", "3418A"}});
+    const auto header = [&](int column) {
+        return model.headerData(column, Qt::Horizontal, FormulaHeader::HtmlRole).toString();
+    };
+    if (header(model.gradeColumn("component-1")) != "SO<sub>4</sub><sup>2-</sup> / %"
+        || header(model.gradeStdDevColumn("component-1")) != "SO<sub>4</sub><sup>2-</sup> σ"
+        || !header(model.gradeColumn("component-2")).isEmpty()
+        || document.measurement(id).grade("component-2") != 1.6) return 82;
     document.setCalculationMode(CalculationMode::Strict);
 
     // In reconciliation mode, hovering a grade must report its grade correction,

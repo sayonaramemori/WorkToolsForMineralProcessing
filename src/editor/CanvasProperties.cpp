@@ -38,7 +38,9 @@ ObjectPropertyState CanvasProperties::describe(const FlowsheetScene& scene) {
     }
     auto* item = selected.front();
     if (auto* unit = dynamic_cast<FlotationUnitItem*>(item)) {
-        state.objectKey = "unit/" + unit->unit().id; state.title = "设备 " + unit->unit().id;
+        state.objectKey = "unit/" + unit->unit().id; state.title = "设备 ID · " + unit->unit().id;
+        state.unitId = unit->unit().id;
+        state.unitName = unit->unit().displayName;
         const bool circle = unit->unit().kind == UnitKind::BallMill;
         state.fields.append({"width", circle ? "圆圈直径" : "设备宽度", unit->symbolWidth(), circle ? 40.0 : 160.0, 720});
         state.fields.append({"input", "入料线长度", unit->inputLine()->length(), 30, 5000});
@@ -113,6 +115,12 @@ bool CanvasProperties::apply(FlowsheetScene& scene, const QString& objectKey, co
         scene.refreshConnections(); return true;
     }
     return false;
+}
+bool CanvasProperties::renameUnit(FlowsheetScene& scene, const QString& objectKey, const QString& name) {
+    const auto selected = scene.selectedItems();
+    if (selected.size() != 1) return false;
+    auto* unit = dynamic_cast<FlotationUnitItem*>(selected.front());
+    return unit && objectKey == "unit/" + unit->unit().id && unit->setDisplayName(name);
 }
 bool CanvasProperties::resetRoutes(FlowsheetScene& scene, const QString& key) {
     const auto state = describe(scene); if (state.objectKey != key || !state.canResetRoute) return false;

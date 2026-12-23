@@ -13,6 +13,7 @@ public:
     void setState(const ObjectPropertyState& state, const QString& productName);
 signals:
     void numericEdited(const QString& objectKey, const QString& key, double value);
+    void unitNameEdited(const QString& objectKey, const QString& name);
     void nameEdited(const QString& objectKey, const QString& name);
     void branchSelected(const QString& objectKey, const QString& branch);
     void resetRequested(const QString& objectKey);

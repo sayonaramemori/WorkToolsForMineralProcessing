@@ -19,6 +19,7 @@
 #include <QAbstractButton>
 #include <QPushButton>
 #include <QTimer>
+#include <QStandardPaths>
 using namespace afs;
 using namespace afs::tests;
 namespace {
@@ -30,12 +31,29 @@ void persistence(const QString& directory) {
     QDir root(QCoreApplication::applicationDirPath()); root.cdUp(); root.cdUp();
     require(ProjectSerializer::load(scene, document, root.filePath("tests/copy-move.afs.json"), &error), error);
     for (auto* item : scene.items()) if (dynamic_cast<FlotationUnitItem*>(item)) item->setSelected(true);
+    require(unit(scene, "3")->setDisplayName("铜粗选"), "Template fixture unit rename failed");
     AnnotationRecord reagent; reagent.id = "template-reagent"; reagent.kind = AnnotationKind::Reagent;
     reagent.ownerKind = AnnotationOwnerKind::Stream; reagent.ownerId = "3:left"; reagent.text = "Collector"; reagent.dosage = "120"; reagent.dosageUnit = "g/t";
     document.setAnnotationRecord(reagent);
     flow_group::Snapshot snapshot; require(flow_group::capture(scene, document, snapshot).units == 3, "Template fixture capture failed");
     for (const auto& record : document.annotationRecords()) if (record.kind == AnnotationKind::UserNote) snapshot.notes.append(record);
     require(snapshot.notes.size() == 3 && !snapshot.reagents.isEmpty(), "Fixture annotation capture failed");
+#ifdef Q_OS_LINUX
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    require(QDir().mkpath(QFileInfo(appData).absolutePath()), "Cannot create test data root");
+    QFile executable(appData);
+    require(executable.open(QIODevice::WriteOnly | QIODevice::NewOnly), "Cannot simulate installed executable");
+    executable.close();
+    const auto fallbackId = FlowTemplateStore().save("Installed layout", snapshot, &error);
+    require(!fallbackId.isEmpty() && FlowTemplateStore().load(fallbackId, &error).has_value(), error);
+    require(QFileInfo::exists(directory + "/AutoFlotationSheet/flow-templates/" + fallbackId + ".aft.json"),
+            "Template was not saved in the user library");
+    require(FlowTemplateStore().remove(fallbackId, &error) && executable.remove(), error);
+    FlowTemplateStore legacy(appData + "/flow-templates");
+    const auto legacyId = legacy.save("Existing library", snapshot, &error);
+    require(!legacyId.isEmpty() && FlowTemplateStore().load(legacyId, &error).has_value(), error);
+    require(FlowTemplateStore().remove(legacyId, &error), error);
+#endif
     FlowTemplateStore store(directory + "/library"); const auto id = store.save("Loop template", snapshot, &error);
     require(!id.isEmpty(), error); require(store.list().size() == 1, "Saved template missing from library");
     const auto loaded = FlowTemplateStore(directory + "/library").load(id, &error); require(loaded.has_value(), error);
@@ -54,6 +72,12 @@ void persistence(const QString& directory) {
     const auto result = flow_group::paste(*loaded, {500, 500}, target, targetDocument, [&] { return QString("insert-%1").arg(++index); });
     require(result.units == 3 && result.feeds == 1 && result.reagents == snapshot.reagents.size() && result.noteIds.size() == 3 && countUnits(target) == 4,
         "Template insertion lost content");
+    int namedClones = 0;
+    for (auto* item : target.items()) {
+        auto* clone = dynamic_cast<FlotationUnitItem*>(item);
+        if (clone && clone->unit().displayName == "铜粗选" && clone->unit().id.startsWith("insert-")) ++namedClones;
+    }
+    require(namedClones == 1, "Template insertion lost unit name or reused original ID");
     require(targetDocument.measurements().isEmpty(), "Template inserted experimental measurements");
     require(store.rename(id, "Renamed", &error) && store.list().front().name == "Renamed", error);
     require(!store.rename(id, " ", &error) && !store.load("../unsafe", &error), "Invalid template input was accepted");

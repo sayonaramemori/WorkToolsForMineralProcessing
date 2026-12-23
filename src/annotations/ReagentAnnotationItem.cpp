@@ -1,3 +1,4 @@
+#include "core/ChemicalFormula.h"
 #include "annotations/ReagentAnnotationItem.h"
 
 #include <QApplication>
@@ -18,48 +19,12 @@
 namespace afs {
 namespace { constexpr qreal kCrossRadius = 5.0; constexpr qreal kGap = 9.0; }
 
-namespace {
-QString escaped(const QString& text) { return text.toHtmlEscaped(); }
-
-QString chemicalHtml(const QString& source) {
-    QString result;
-    for (qsizetype i = 0; i < source.size();) {
-        const QChar current = source[i];
-        if (current == '\n') { result += "<br>"; ++i; continue; }
-        if (current == '^' || current == '_') {
-            const bool superscript = current == '^';
-            ++i;
-            QString value;
-            if (i < source.size() && source[i] == '{') {
-                const qsizetype end = source.indexOf('}', i + 1);
-                if (end >= 0) { value = source.mid(i + 1, end - i - 1); i = end + 1; }
-                else { result += escaped(QString(current)); continue; }
-            } else {
-                if (i < source.size() && source[i].isDigit()) {
-                    while (i < source.size()
-                           && (source[i].isDigit() || source[i] == '+' || source[i] == '-'))
-                        value += source[i++];
-                } else if (i < source.size()) {
-                    value += source[i++];
-                }
-            }
-            if (!value.isEmpty())
-                result += QString("<%1>%2</%1>").arg(superscript ? "sup" : "sub", escaped(value));
-            continue;
-        }
-        result += escaped(QString(current));
-        ++i;
-    }
-    return result;
-}
-}
-
 QString ReagentAnnotationItem::formattedHtml() const {
     QString source = m_record.text;
     if (!m_record.dosage.isEmpty() || !m_record.dosageUnit.isEmpty())
         source += "\n" + QString("%1 %2").arg(m_record.dosage, m_record.dosageUnit).trimmed();
     if (!m_record.note.isEmpty()) source += "\n" + m_record.note;
-    return chemicalHtml(source);
+    return chemical::html(source);
 }
 
 bool ReagentAnnotationItem::editRecord(QWidget* parent, AnnotationRecord& record,

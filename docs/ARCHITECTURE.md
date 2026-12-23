@@ -177,7 +177,7 @@
 - `TerminalProductTableModel`：报表物流表模型；根据项目组分动态生成品位列，编辑产品名称、绝对干质量和各组分品位，并在协调模式下提供标准差列。`NameColumn` 显示定位信息，`ProductNameColumn` 只显示用户填写的名称，未填写时为空。`TerminalProductTableModel.cpp` 管理列映射、会话快照呈现、编辑命令映射和模型通知，`TerminalProductTableModelData.cpp` 负责单元格角色、工具提示及表头呈现；
 - `TerminalProductDock.cpp`：对象初始化、跨控件信号连接、表格键盘事件和主题刷新；`TerminalProductDockLayout.cpp` 只装配顶部摘要卡、筛选/操作行及主表，保留标题/统计、筛选/操作、计算状态三行布局；`TerminalProductDockComponents.cpp` 处理组分名称编辑；`TerminalProductDockColumns.cpp` 管理列与委托、初始列宽及手动调整保护；`TerminalProductDockSelection.cpp` 管理快照与选择联动；`TerminalProductDockResults.cpp` 只呈现进度与应用层给出的计算状态；
 - `CalculationExplanationDialog`：只接收计算结果与计算模式，显示只读弹窗；不读取文档、不触发计算或修改项目。表格面板不保留物流结果小表格，主表占满剩余空间；
-- `TerminalProductViewSupport`：物流筛选规则以及数值、状态单元格委托；
+- `TerminalProductViewSupport`：物流筛选规则以及文本、数值、状态单元格委托；`CellEditorDelegate` 防止单行编辑框的上下键冒泡成表格导航，数值委托继承该编辑行为；
 - `TerminalProductStyle`：面板主题样式生成，输入表使用随主题变化的网格线；
 - `ResultMetricMenu`：直接继承 `QMenu` 的结果标注指标菜单，嵌入“显示设置”，不创建隐藏的工具按钮；
 - `OperationLogDock`：带时间戳和容量上限的只读操作记录面板，不依赖计算或画布业务。
@@ -285,7 +285,7 @@ recycle product┘
 
 - `CanvasProperties` 在编辑层描述当前单选对象的数值属性，校验对象标识与数值范围，委托既有图元和场景接口修改几何；`ObjectPropertiesDock` 只构建控件、发出编辑请求，以代次标识忽略旧控件的延迟信号。
 - `CalculationDiagnostics` 把当前结果转换成问题显示值，保留物流及组分定位信息；节点标题由现有计算图的节点及汇流角色解析，不依赖旧 UI 对象目录；全局约束只提供检查入口，不修改求解关系。`CalculationIssuesDock` 显示列表，主窗口结合拓扑快照定位实际图元，`TerminalProductDock::focusMeasurement()` 揭示被筛选的目标并聚焦输入列。
-- `FlowTemplateStore` 在本机应用数据目录的 `flow-templates` 中以 UUID 文件保存模板。模板容器版本为 1，内嵌项目由当前 `ProjectSerializer` 读写；不另行复制项目字段编码，不迁移旧项目格式。以首个设备为原点规范化坐标，保留路线相对结构。
+- `FlowTemplateStore` 按 `<UUID>.aft.json` 分文件保存模板。Linux 优先沿用已存在的 `AppDataLocation/flow-templates` 目录，否则使用 `GenericDataLocation/AutoFlotationSheet/flow-templates`。模板显示名称存于 JSON 的 `name` 字段；读写位置和备份示例见[用户手册](USER_GUIDE.md#数据存放与备份linux)。模板容器版本为 1，内嵌项目由当前 `ProjectSerializer` 读写；不另行复制项目字段编码，不迁移旧项目格式。以首个设备为原点规范化坐标，保留路线相对结构。
 - 模板通过 `flow_group::capture/paste` 复用选择快照与新 ID 分配。只保存设备、拓扑、几何、名称、文字和当前方案药剂，不包含测量和计算结果；原子写入使用 `QSaveFile`，加载失败只影响临时场景。
 
 模板预览由 `app/FlowTemplatePreviewSession` 拥有独立文档、`FlowsheetScene` 和 `AnnotationManager`，通过只读快照重建，并复用设备、跨线桥和标注绘制。`ui/FlowTemplatePreview` 仅管理视图与只读交互，复用 `CanvasView` 的缩放平移；窗口级编辑快捷键在预览聚焦时被拦截。模板列表和预览用纵向分隔条布局，默认自动适应可见内容，手动缩放或中键平移后保留视图，点击适应窗口恢复自动适应。主窗口切换模板时先将视图与旧场景分离，再销毁旧会话；关闭时先销毁视图，再清理预览标注、场景和文档。预览不持有当前项目图元，不使用主画布的 ID、剪贴板或撤销栈，也不向模板文件写入缩略图。

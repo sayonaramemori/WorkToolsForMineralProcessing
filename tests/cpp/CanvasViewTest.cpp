@@ -130,5 +130,23 @@ int main(int argc, char** argv) {
     const QRectF visibleAfterHome = view.mapToScene(view.viewport()->rect()).boundingRect();
     if (!visibleAfterHome.contains(nudgeItem->sceneBoundingRect())
         || !visibleAfterHome.contains(distantItem->sceneBoundingRect())) return 12;
+
+    distantItem->setFlag(QGraphicsItem::ItemIsSelectable);
+    auto* hidden = scene.addRect(0, 0, 10, 10);
+    hidden->setFlag(QGraphicsItem::ItemIsSelectable);
+    hidden->hide();
+    auto* disabled = scene.addRect(20, 0, 10, 10);
+    disabled->setFlag(QGraphicsItem::ItemIsSelectable);
+    disabled->setEnabled(false);
+    view.resetTransform(); view.centerOn(nudgeItem);
+    scene.clearSelection();
+    int selectionChanges = 0;
+    QObject::connect(&scene, &QGraphicsScene::selectionChanged, [&] { ++selectionChanges; });
+    sendKey(view, Qt::Key_A, Qt::ControlModifier);
+    if (!nudgeItem->isSelected() || !distantItem->isSelected()
+        || hidden->isSelected() || disabled->isSelected()
+        || scene.selectedItems().size() != 2 || selectionChanges != 1) return 13;
+    sendKey(view, Qt::Key_A, Qt::ControlModifier);
+    if (scene.selectedItems().size() != 2 || selectionChanges > 2) return 14;
     return 0;
 }

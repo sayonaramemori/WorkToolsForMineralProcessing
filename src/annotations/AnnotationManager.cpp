@@ -1,3 +1,4 @@
+#include "core/ChemicalFormula.h"
 #include "annotations/AnnotationManager.h"
 #include "annotations/AnnotationContentFormatter.h"
 #include "annotations/AnnotationItem.h"
@@ -11,6 +12,8 @@
 #include "graphics/items/ProductLineItem.h"
 
 #include <QSet>
+#include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace afs {
@@ -37,7 +40,7 @@ AnnotationManager::AnnotationManager(FlowsheetScene& scene, FlowsheetDocument& d
 }
 
 bool AnnotationManager::anchorForStream(const QString& streamId, QPointF& anchor,
-                                        QPointF& defaultOffset) const {
+                                        QPointF& defaultOffset, qreal* inputEndY) const {
     for (auto* graphicsItem : m_scene.items()) {
         if (auto* feed = dynamic_cast<FeedJunctionItem*>(graphicsItem)) {
             if (feed->processProduct()
@@ -65,11 +68,13 @@ bool AnnotationManager::anchorForStream(const QString& streamId, QPointF& anchor
                     return true;
                 }
             if (feed->externalFeedStreamId() == streamId) {
+                if (inputEndY) *inputEndY = feed->junctionPosition().y();
                 anchor = feed->externalFeedAnchor();
                 defaultOffset = QPointF(14, -25);
                 return true;
             }
             if (feed->outputStreamId() == streamId) {
+                if (inputEndY) *inputEndY = feed->targetUnit()->inputAnchorScenePosition().y();
                 anchor = feed->outputAnchor();
                 defaultOffset = QPointF(14, -25);
                 return true;
@@ -102,6 +107,7 @@ bool AnnotationManager::anchorForStream(const QString& streamId, QPointF& anchor
             if (input->sourceProduct()) continue;
             const QString feedId = input->unit()->unit().id + ":feed";
             if (feedId != streamId) continue;
+            if (inputEndY) *inputEndY = input->mapToScene(input->line().p2()).y();
             anchor = input->mapToScene(input->line().center());
             defaultOffset = QPointF(14, -25);
             return true;
@@ -124,7 +130,8 @@ void AnnotationManager::synchronize() {
     for (auto it = result->values.cbegin(); it != result->values.cend(); ++it) {
         QPointF anchor;
         QPointF defaultOffset;
-        if (!anchorForStream(it.key(), anchor, defaultOffset)) continue;
+        qreal inputEndY = std::numeric_limits<qreal>::infinity();
+        if (!anchorForStream(it.key(), anchor, defaultOffset, &inputEndY)) continue;
         const QString annotationId = "result:" + it.key();
         activeIds.insert(annotationId);
         auto* annotation = m_items.value(annotationId, nullptr);
@@ -169,13 +176,25 @@ void AnnotationManager::synchronize() {
             m_items.insert(annotationId, annotation);
             connect(annotation, &AnnotationItem::placementEdited, &m_document,
                     &FlowsheetDocument::setAnnotationRecord);
-        } else {
-            annotation->setText(text);
         }
+        QString html;
+        if (std::any_of(componentValues.cbegin(), componentValues.cend(),
+                        [](const auto& component) { return chemical::hasMarkup(component.name); })) {
+            for (auto& component : componentValues) component.name = chemical::html(component.name);
+            auto settings = m_settings;
+            settings.customMassUnit = settings.customMassUnit.toHtmlEscaped();
+            html = "<span style='white-space:pre-wrap'>" + AnnotationContentFormatter::formatStreamResult(
+                it.value(), overall, settings, componentValues,
+                m_document.productName(it.key()).toHtmlEscaped()) + "</span>";
+        }
+        annotation->setText(text, html);
         annotation->setCalculatedResultBorderWidth(m_calculatedResultBorderWidth);
         annotation->setCalculatedResultEmphasis(m_settings.distinguishValueSources
             && ((m_settings.showDryMass && !primaryMeasured)
                 || (m_settings.showGrade && hasCalculatedGrade)));
+        // Keep an automatically placed feed card above the equipment body.
+        defaultOffset.setY(std::min(defaultOffset.y(),
+            inputEndY - anchor.y() - annotation->boundingRect().bottom() - 2.0));
         annotation->setAnchor(anchor, defaultOffset);
         annotation->setVisible(m_visible && m_settings.anyVisible()
             && annotation->record().visible

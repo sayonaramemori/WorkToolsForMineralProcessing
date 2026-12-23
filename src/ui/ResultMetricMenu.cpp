@@ -11,23 +11,22 @@ namespace afs {
 
 ResultMetricMenu::ResultMetricMenu(QWidget* parent) : QMenu(tr("指标设置"), parent) {
     auto* popup = this;
-    const auto addMetric = [this, popup](const QString& text, ResultMetric metric, bool checked) {
+    const auto addMetric = [this, popup](const QString& text, ResultMetric metric) {
         auto* action = popup->addAction(text);
         action->setCheckable(true);
-        action->setChecked(checked);
         connect(action, &QAction::toggled, this,
                 [this, metric](bool visible) { emit metricVisibilityChanged(metric, visible); });
         return action;
     };
-    m_dryMassAction = addMetric(tr("干质量"), ResultMetric::DryMass, true);
-    m_gradeAction = addMetric(tr("品位"), ResultMetric::Grade, true);
+    m_dryMassAction = addMetric(tr("干质量"), ResultMetric::DryMass);
+    m_gradeAction = addMetric(tr("品位"), ResultMetric::Grade);
     m_productNameAction = popup->addAction(tr("显示产品名称"));
     m_productNameAction->setCheckable(true);
     connect(m_productNameAction, &QAction::toggled, this,
             [this](bool visible) { emit productNameVisibilityChanged(visible); });
     popup->addSeparator();
-    m_yieldAction = addMetric(tr("全流程产率"), ResultMetric::OverallYield, false);
-    m_recoveryAction = addMetric(tr("全流程回收率"), ResultMetric::OverallRecovery, false);
+    m_yieldAction = addMetric(tr("全流程产率"), ResultMetric::OverallYield);
+    m_recoveryAction = addMetric(tr("全流程回收率"), ResultMetric::OverallRecovery);
     popup->addSeparator();
     auto* labelsMenu = popup->addMenu(tr("指标标签"));
     labelsMenu->setToolTipsVisible(true);
@@ -78,6 +77,7 @@ ResultMetricMenu::ResultMetricMenu(QWidget* parent) : QMenu(tr("指标设置"), 
             setMassUnit(m_massUnit, m_customMassUnit);
         }
     });
+    setSettings(AnnotationTextSettings{});
 }
 
 void ResultMetricMenu::setSettings(const AnnotationTextSettings& settings) {

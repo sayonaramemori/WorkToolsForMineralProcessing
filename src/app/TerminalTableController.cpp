@@ -82,9 +82,30 @@ bool TerminalTableController::apply(const EditTableComponents& edit) {
     }
     if (names.isEmpty()) return false;
     QVector<ComponentDefinition> components;
-    const auto previous = m_document.components();
-    for (int index = 0; index < names.size(); ++index)
-        components.append({index < previous.size() ? previous[index].id : QString("component-%1").arg(index + 1), names[index]});
+    const auto& previous = m_document.components();
+    QHash<QString, QString> idsByName;
+    QSet<QString> reservedIds;
+    for (const auto& component : previous) {
+        idsByName.insert(component.name, component.id);
+        reservedIds.insert(component.id);
+    }
+
+    // Match existing names before considering a rename in the same row.
+    // A row shifted by an insertion or deletion keeps its original identity.
+    int nextId = 1;
+    for (int index = 0; index < names.size(); ++index) {
+        const auto& name = names[index];
+        QString id = idsByName.value(name);
+        if (id.isEmpty() && index < previous.size() && !names.contains(previous[index].name))
+            id = previous[index].id;
+        if (id.isEmpty()) {
+            do {
+                id = QString("component-%1").arg(nextId++);
+            } while (reservedIds.contains(id));
+            reservedIds.insert(id);
+        }
+        components.append({id, name});
+    }
     m_document.setComponents(std::move(components));
     return true;
 }

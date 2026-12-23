@@ -3,6 +3,7 @@
 #include "ui/TerminalProductViewSupport.h"
 #include <QComboBox>
 #include <QItemSelectionModel>
+#include <QScopedValueRollback>
 #include <QTableView>
 #include <utility>
 
@@ -16,14 +17,14 @@ void TerminalProductDock::setSelectedUnitIds(QSet<QString> unitIds) {
 }
 
 void TerminalProductDock::selectStreams(const QStringList& streamIds) {
+    const QScopedValueRollback<bool> syncing(m_syncingSelection, true);
     const bool keepCurrentRow = streamIds.contains(selectedStreamId());
     const int row = keepCurrentRow ? -1 : m_model->rowForStreamId(streamIds.value(0));
     if (!keepCurrentRow && row < 0) { m_table->clearSelection(); return; }
     const QModelIndex target = keepCurrentRow ? m_table->currentIndex()
         : m_filterModel->mapFromSource(m_model->index(row, TerminalProductTableModel::MassColumn));
     if (!target.isValid()) { m_table->clearSelection(); return; }
-    m_table->selectionModel()->select(target, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-    m_table->setCurrentIndex(target);
+    m_table->selectionModel()->setCurrentIndex(target, QItemSelectionModel::ClearAndSelect);
     m_table->scrollTo(target);
 }
 
@@ -36,6 +37,7 @@ QString TerminalProductDock::selectedStreamId() const {
 }
 
 bool TerminalProductDock::focusMeasurement(const QString& streamId, const QString& componentId, bool grade, bool edit) {
+    const QScopedValueRollback<bool> syncing(m_syncingSelection, true);
     int row = -1;
     for (int i = 0; i < m_model->rowCount(); ++i)
         if (m_model->streamAt(i)->streamId == streamId) { row = i; break; }
@@ -46,7 +48,7 @@ bool TerminalProductDock::focusMeasurement(const QString& streamId, const QStrin
     if (column < 0) column = TerminalProductTableModel::MassColumn;
     const auto target = m_filterModel->mapFromSource(m_model->index(row, column));
     if (!target.isValid()) return false;
-    m_table->setCurrentIndex(target); m_table->selectionModel()->select(target, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    m_table->selectionModel()->setCurrentIndex(target, QItemSelectionModel::ClearAndSelect);
     m_table->scrollTo(target);
     if (m_table->isVisible()) m_table->setFocus();
     if (edit) m_table->edit(target);

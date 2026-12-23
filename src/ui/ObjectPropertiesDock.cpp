@@ -58,6 +58,8 @@ void ObjectPropertiesDock::setState(const ObjectPropertyState& state, const QStr
             const QSignalBlocker blocker(branches);
             branches->setCurrentIndex(branches->findData(state.activeBranch));
         }
+        if (auto* name = m_form->findChild<QLineEdit*>("propertyUnitName"); name && !name->isModified())
+            name->setText(state.unitName);
         if (auto* name = m_form->findChild<QLineEdit*>("propertyProductName"); name && !name->hasFocus())
             name->setText(productName);
         m_state = state;
@@ -72,6 +74,18 @@ void ObjectPropertiesDock::setState(const ObjectPropertyState& state, const QStr
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     auto* title = new QLabel(state.title); title->setWordWrap(true); title->setObjectName("propertyTitle"); form->addRow(title);
     const auto object = state.objectKey;
+    if (!state.unitId.isEmpty()) {
+        auto* name = new QLineEdit(state.unitName);
+        name->setObjectName("propertyUnitName");
+        name->setMaxLength(80);
+        name->setPlaceholderText("单元 " + state.unitId);
+        form->addRow("单元名称", name);
+        connect(name, &QLineEdit::editingFinished, this, [this, object, revision, name] {
+            if (revision != m_revision) return;
+            name->setText(name->text().simplified());
+            emit unitNameEdited(object, name->text());
+        });
+    }
     if (!state.branches.isEmpty()) {
         auto* branches = new QComboBox; branches->setObjectName("propertyBranch");
         for (const auto& branch : state.branches) branches->addItem(branch.label, branch.id);

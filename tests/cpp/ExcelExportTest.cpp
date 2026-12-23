@@ -152,11 +152,17 @@ void testExport(const QString& directory) {
     require(!ExcelDataExporter::exportWorkbook(document, snapshot, emptyPath, &error)
         && !QFile::exists(emptyPath), "Unnamed export generated an empty workbook");
 
+    document.setComponents({{"component-1", "SO_4^{2-}"}, {"component-2", "3418A"}});
+
     // A partial calculation may still export the named values it did solve.
     document.setProductName("1:left", "部分可解产品");
     first.complete = false;
     document.setCalculationResult(first);
     sheet = exportSheet(document, snapshot, path);
+    const auto xml = worksheet(readFile(path));
+    require(sheet.cells.value("E1") == "SO42- 品位 / %" && sheet.cells.value("G1") == "3418A 品位 / %"
+        && xml.contains("vertAlign val=\"subscript\"") && xml.contains("vertAlign val=\"superscript\""),
+        "Chemical formula formatting missing from Excel headers");
     require(sheet.cells.value("B2") == "部分可解产品", "Named partial results should remain exportable");
 }
 } // namespace

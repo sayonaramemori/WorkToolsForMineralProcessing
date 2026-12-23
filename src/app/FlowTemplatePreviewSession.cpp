@@ -2,6 +2,7 @@
 #include "annotations/AnnotationManager.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
+#include "graphics/items/FlotationUnitItem.h"
 #include "graphics/items/MergeJunctionItem.h"
 #include "graphics/items/ProductLineItem.h"
 #include "services/FlowGroupSnapshotOperations.h"
@@ -39,7 +40,9 @@ QGraphicsScene* FlowTemplatePreviewSession::scene() const { return m_scene.get()
 void FlowTemplatePreviewSession::refreshAppearance(const AnnotationTextSettings& textSettings) {
     m_document->setAnnotationTextSettings(textSettings);
     for (auto* item : m_scene->items()) {
-        if (auto* product = dynamic_cast<ProductLineItem*>(item)) {
+        if (auto* unit = dynamic_cast<FlotationUnitItem*>(item)) {
+            unit->setNameVisible(textSettings.showUnitNames);
+        } else if (auto* product = dynamic_cast<ProductLineItem*>(item)) {
             product->setTextSettings(textSettings);
             product->setProductName(m_document->productName(product->streamId()));
         } else if (auto* merge = dynamic_cast<MergeJunctionItem*>(item)) {

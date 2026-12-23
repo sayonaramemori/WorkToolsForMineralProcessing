@@ -1,3 +1,4 @@
+#include "ui/FormulaHeader.h"
 #include "ui/TerminalProductDock.h"
 #include "ui/TerminalProductTableModel.h"
 #include "ui/TerminalProductViewSupport.h"
@@ -83,8 +84,10 @@ void TerminalProductDock::setupPanel() {
     m_table->setObjectName("terminalProductTable");
     m_filterModel->setSourceModel(m_model);
     m_filterModel->setDynamicSortFilter(true);
+    m_table->setHorizontalHeader(new FormulaHeader(m_table));
     m_table->setModel(m_filterModel);
-    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_table->setItemDelegate(new CellEditorDelegate(m_table));
+    m_table->setSelectionBehavior(QAbstractItemView::SelectItems);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     m_table->setShowGrid(true);

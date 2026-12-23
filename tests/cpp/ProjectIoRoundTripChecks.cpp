@@ -177,6 +177,15 @@ int checkProjectRoundTrip(const QTemporaryDir& directory) {
     invalid.close();
     if (ProjectSerializer::load(loaded, loadedDocument, invalidPath, &error)) return 13;
     if (loaded.items().size() != itemCount) return 14;
+    FlowsheetScene blank;
+    auto* lastUnit = new FlotationUnitItem({"last", {0, 0}});
+    blank.addItem(lastUnit);
+    const QString emptyPath = directory.filePath("empty.afs.json");
+    if (!blank.removeUnit(lastUnit)
+        || !ProjectSerializer::save(blank, sourceDocument, emptyPath, &error)
+        || !ProjectSerializer::load(loaded, loadedDocument, emptyPath, &error)
+        || !loaded.items().isEmpty()
+        || loadedDocument.annotationRecord("note-1").text != loadedNote.text) return 81;
     return 0;
 }
 

@@ -1,3 +1,4 @@
+#include "core/ChemicalFormula.h"
 #include "services/ExcelWorksheetBuilder.h"
 #include "document/FlowsheetSnapshot.h"
 #include "document/FlowsheetDocument.h"
@@ -13,6 +14,21 @@ QByteArray xmlEscape(QString value) {
 QByteArray textCell(const QString& reference, const QString& value, int style) {
     return "<c r=\"" + reference.toUtf8() + "\" s=\"" + QByteArray::number(style)
         + "\" t=\"inlineStr\"><is><t>" + xmlEscape(value) + "</t></is></c>";
+}
+
+QByteArray componentHeader(const QString& reference, const QString& name, const QString& suffix) {
+    if (!chemical::hasMarkup(name)) return textCell(reference, name + suffix, 2);
+    QByteArray runs;
+    for (const auto& run : chemical::parse(name)) {
+        runs += "<r>";
+        if (run.position != chemical::Position::Normal) {
+            const QByteArray align = run.position == chemical::Position::Subscript ? "subscript" : "superscript";
+            runs += "<rPr><b/><vertAlign val=\"" + align + "\"/></rPr>";
+        }
+        runs += "<t xml:space=\"preserve\">" + xmlEscape(run.text) + "</t></r>";
+    }
+    runs += "<r><t xml:space=\"preserve\">" + xmlEscape(suffix) + "</t></r>";
+    return "<c r=\"" + reference.toUtf8() + "\" s=\"2\" t=\"inlineStr\"><is>" + runs + "</is></c>";
 }
 
 QByteArray numberCell(const QString& reference, double value) {
@@ -34,12 +50,13 @@ QByteArray ExcelWorksheetBuilder::build(const FlowsheetDocument& document,
     QByteArray rows;
     rows += "<row r=\"1\" ht=\"24\" customHeight=\"1\">";
     QStringList headers{"方案名称", "产物名称", "重量", "产率 / %"};
+    int headerColumn = 0;
+    for (const auto& header : headers)
+        rows += textCell(columnName(headerColumn++) + "1", header, 2);
     for (const auto& component : document.components()) {
-        headers.append(QString("%1 品位 / %").arg(component.name));
-        headers.append(QString("%1 回收率 / %").arg(component.name));
+        rows += componentHeader(columnName(headerColumn++) + "1", component.name, " 品位 / %");
+        rows += componentHeader(columnName(headerColumn++) + "1", component.name, " 回收率 / %");
     }
-    for (int column = 0; column < headers.size(); ++column)
-        rows += textCell(columnName(column) + "1", headers[column], 2);
     rows += "</row>";
 
     QByteArray merges;
