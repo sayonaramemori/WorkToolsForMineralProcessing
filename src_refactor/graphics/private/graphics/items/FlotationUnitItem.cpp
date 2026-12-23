@@ -105,8 +105,12 @@ void FlotationUnitItem::setNameVisible(bool visible) {
     update();
 }
 
+QString FlotationUnitItem::normalizedName(const QString& name) {
+    return name.simplified().left(80).trimmed();
+}
+
 bool FlotationUnitItem::setDisplayName(QString name) {
-    name = name.simplified().left(80);
+    name = normalizedName(name);
     if (m_unit.displayName == name) return false;
     prepareGeometryChange();
     m_unit.displayName = std::move(name);

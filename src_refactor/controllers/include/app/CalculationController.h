@@ -12,7 +12,8 @@ class CalculationController final : public QObject {
     Q_OBJECT
 public:
     explicit CalculationController(FlowsheetDocument& document, QObject* parent = nullptr);
-    void setSnapshot(FlowsheetSnapshot snapshot);
+    enum class Change { Inputs, LabelsOnly };
+    void setSnapshot(FlowsheetSnapshot snapshot, Change change = Change::Inputs);
     // Preview is cached until calculation inputs change, and never saved.
     const topology::CalculationResult& displayResult();
     topology::CalculationResult calculate() const;

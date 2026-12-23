@@ -16,6 +16,7 @@ public:
 
     [[nodiscard]] const FlotationUnit& unit() const { return m_unit; }
     void setNameVisible(bool visible);
+    static QString normalizedName(const QString& name);
     bool setDisplayName(QString name);
     bool adjustWidth(double delta);
     bool adjustInputLength(double delta);

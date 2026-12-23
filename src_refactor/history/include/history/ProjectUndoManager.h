@@ -1,8 +1,10 @@
 #pragma once
 
+#include "editor/CanvasProperties.h"
 #include <QByteArray>
 #include <QObject>
 #include <functional>
+#include <optional>
 
 class QTimer;
 class QUndoStack;
@@ -23,6 +25,7 @@ public:
 
     void initialize();
     void scheduleCheckpoint(const QString& description = QStringLiteral("编辑项目"));
+    bool renameUnit(const UnitRename& change);
     void clearHistory();
     void markClean();
     // Flush a discrete command boundary without marking the project clean.
@@ -40,11 +43,15 @@ public slots:
     void redo();
 
 signals:
+    void unitRenamed();
     void pendingChanged();
     void restoreFailed(const QString& message);
 
 private:
     friend class SnapshotUndoCommand;
+    friend class RenameUnitCommand;
+    std::optional<UnitRename> m_rename;
+    void replayName(const QString& id, const QString& name);
     FlowsheetScene& m_scene;
     FlowsheetDocument& m_document;
     QUndoStack* m_stack;

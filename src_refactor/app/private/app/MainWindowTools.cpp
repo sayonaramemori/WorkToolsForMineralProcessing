@@ -1,5 +1,6 @@
 #include "app/CanvasController.h"
 #include "app/MainWindow.h"
+#include "history/ProjectUndoManager.h"
 #include "app/FlowTemplatePreviewSession.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
@@ -36,10 +37,10 @@ void MainWindow::setupWorkspaceTools() {
     connect(m_propertiesDock, &ObjectPropertiesDock::numericEdited, this, [this](const QString& object, const QString& key, double value) {
         if (m_canvas->apply(object, key, value)) schedulePropertyRefresh();
     });
-    connect(m_propertiesDock, &ObjectPropertiesDock::unitNameEdited, this, [this](const QString& object, const QString& name) {
-        if (!m_canvas->renameUnit(object, name)) return;
-        refreshCalculationIssues();
-    });
+    connect(m_propertiesDock, &ObjectPropertiesDock::unitNameEdited,
+            m_canvas, &CanvasController::renameUnit);
+    connect(m_undoManager, &ProjectUndoManager::unitRenamed,
+            this, [this] { refreshCalculationIssues(); });
     connect(m_propertiesDock, &ObjectPropertiesDock::nameEdited, this, [this](const QString& object, const QString& name) {
         m_canvas->renameStream(object, name);
     });

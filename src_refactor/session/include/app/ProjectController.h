@@ -17,7 +17,6 @@ public:
     bool isDirty() const { return m_path.isEmpty() || !m_history.isClean(); }
     bool needsSavePrompt();
     ProjectUndoManager& history() { return m_history; }
-    void refreshStreams();
 
 signals:
     void stateChanged();
@@ -29,6 +28,7 @@ private:
     QString m_path;
     bool m_replacing{false};
     ProjectUndoManager m_history;
+    void refreshStreams(bool labelsOnly = false);
     void finishReplacement(const QString& path);
     void checkpoint(const QString& description);
 };

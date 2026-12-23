@@ -18,9 +18,9 @@ CalculationController::CalculationController(FlowsheetDocument& document, QObjec
     connect(&document, &FlowsheetDocument::calculationChanged, this, &CalculationController::invalidatePreview);
 }
 
-void CalculationController::setSnapshot(FlowsheetSnapshot snapshot) {
+void CalculationController::setSnapshot(FlowsheetSnapshot snapshot, Change change) {
     m_snapshot = std::move(snapshot);
-    invalidatePreview();
+    if (change == Change::Inputs) invalidatePreview();
 }
 
 void CalculationController::invalidatePreview() {

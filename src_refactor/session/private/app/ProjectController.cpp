@@ -16,6 +16,7 @@ ProjectController::ProjectController(ProjectSession& session)
               m_replacing = false;
               emit projectRestored();
           }, this) {
+    connect(&m_history, &ProjectUndoManager::unitRenamed, this, [this] { refreshStreams(true); });
     connect(&session.scene, &FlowsheetScene::topologyChanged, this, [this] {
         // Deserialization has already recalculated the saved scenarios.
         if (!m_replacing) m_session.document.invalidateAllCalculations();
@@ -35,10 +36,11 @@ void ProjectController::checkpoint(const QString& description) {
     if (!m_replacing) m_history.scheduleCheckpoint(description);
 }
 
-void ProjectController::refreshStreams() {
+void ProjectController::refreshStreams(bool labelsOnly) {
     auto snapshot = CanvasTopologyBuilder::build(m_session.scene);
     m_session.table.setStreams(snapshot.reportStreams);
-    m_session.calculations.setSnapshot(std::move(snapshot));
+    using Change = CalculationController::Change;
+    m_session.calculations.setSnapshot(std::move(snapshot), labelsOnly ? Change::LabelsOnly : Change::Inputs);
     emit streamsChanged();
 }
 

@@ -7,6 +7,9 @@
 #include "persistence/ProjectSerializationData.h"
 
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSaveFile>
 
 namespace afs {
@@ -24,6 +27,23 @@ void setError(QString* destination, const QString& message) {
 QByteArray ProjectSerializer::serialize(const FlowsheetScene& scene,
                                         const FlowsheetDocument& document) {
     return ProjectJsonWriter::serialize(scene, document);
+}
+
+bool ProjectSerializer::isUnitRename(const QByteArray& before, const QByteArray& after,
+                                     const QString& id, const QString& oldName, const QString& newName) {
+    auto root = QJsonDocument::fromJson(before).object();
+    auto units = root.value("units").toArray();
+    for (qsizetype i = 0; i < units.size(); ++i) {
+        auto unit = units.at(i).toObject();
+        if (unit.value("id").toString() != id) continue;
+        if (unit.value("displayName").toString() != oldName) return false;
+        if (newName.isEmpty()) unit.remove("displayName");
+        else unit.insert("displayName", newName);
+        units.replace(i, unit);
+        root.insert("units", units);
+        return QJsonDocument(root).toJson(QJsonDocument::Compact) == after;
+    }
+    return false;
 }
 
 bool ProjectSerializer::save(const FlowsheetScene& scene, const FlowsheetDocument& document,

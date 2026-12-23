@@ -116,11 +116,24 @@ bool CanvasProperties::apply(FlowsheetScene& scene, const QString& objectKey, co
     }
     return false;
 }
-bool CanvasProperties::renameUnit(FlowsheetScene& scene, const QString& objectKey, const QString& name) {
+std::optional<UnitRename> CanvasProperties::planUnitRename(
+    const FlowsheetScene& scene, const QString& objectKey, const QString& name) {
     const auto selected = scene.selectedItems();
-    if (selected.size() != 1) return false;
+    if (selected.size() != 1) return std::nullopt;
     auto* unit = dynamic_cast<FlotationUnitItem*>(selected.front());
-    return unit && objectKey == "unit/" + unit->unit().id && unit->setDisplayName(name);
+    if (!unit || objectKey != "unit/" + unit->unit().id) return std::nullopt;
+    const auto after = FlotationUnitItem::normalizedName(name);
+    if (unit->unit().displayName == after) return std::nullopt;
+    return UnitRename{unit->unit().id, unit->unit().displayName, after};
+}
+
+bool CanvasProperties::setUnitName(FlowsheetScene& scene, const QString& id, const QString& name) {
+    for (auto* item : scene.items()) {
+        auto* unit = dynamic_cast<FlotationUnitItem*>(item);
+        if (unit && unit->unit().id == id)
+            return unit->unit().displayName == name || unit->setDisplayName(name);
+    }
+    return false;
 }
 bool CanvasProperties::resetRoutes(FlowsheetScene& scene, const QString& key) {
     const auto state = describe(scene); if (state.objectKey != key || !state.canResetRoute) return false;

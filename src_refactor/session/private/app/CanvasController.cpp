@@ -54,10 +54,8 @@ bool CanvasController::apply(const QString& object, const QString& key, double v
 }
 
 bool CanvasController::renameUnit(const QString& object, const QString& name) {
-    if (!CanvasProperties::renameUnit(m_scene, object, name)) return false;
-    m_project.history().scheduleCheckpoint(tr("修改单元名称"));
-    m_project.refreshStreams();
-    return true;
+    const auto change = CanvasProperties::planUnitRename(m_scene, object, name);
+    return change && m_project.history().renameUnit(*change);
 }
 
 void CanvasController::renameStream(const QString& object, const QString& name) {

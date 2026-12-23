@@ -112,6 +112,23 @@ void diagnostics() {
     auto* table = ui.window.findChild<QTableView*>("terminalProductTable"); auto* filter = ui.window.findChild<QComboBox*>("streamFilterCombo");
     ui.document->setDryMass("1:left", 30); check->trigger(); flush();
     auto* target = issue(*tree, "1:left"); require(target && target->data(2, Qt::UserRole + 1).toBool(), "Missing grade diagnostic is not linked to grade field");
+    const auto originalTitle = target->text(1);
+    const auto title = [&] {
+        auto* item = issue(*tree, "1:left");
+        require(item, "Rename lost the calculated issue");
+        return item->text(1);
+    };
+    unit(*ui.scene, "1")->setSelected(true);
+    ui.properties->unitNameEdited("unit/1", "粗选");
+    flush();
+    require(title().contains("粗选"), "Diagnostic title ignored rename");
+    ui.undo->undo(); flush();
+    require(title() == originalTitle, "Diagnostic title stale after undo");
+    ui.undo->redo(); flush();
+    require(title().contains("粗选"), "Diagnostic title stale after redo");
+    ui.undo->undo(); flush();
+    target = issue(*tree, "1:left");
+    require(target, "Missing diagnostic after restoring name");
     preview(ui.window, "diagnostics");
     filter->setCurrentIndex(filter->findData(StreamFilterProxyModel::Feed));
     tree->scrollToItem(target); flush();
