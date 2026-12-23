@@ -84,3 +84,13 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 | defaultWidth、defaultHeight | 宽 160 至 720，高 30 至 5000 |
 
 扩展现有组合只需新增配置。新增真正的符号或计算行为时需要修改注册逻辑、图形策略或求解规则，同时补充独立测试。不要让配置文件执行脚本。
+
+## 已落地的设备命令
+
+菜单以值捕获 definitionId，当前窗口持有注册表。界面只负责收集分流比例、分配实例 ID 和获取视口中心。向 [EquipmentController](../src_refactor/controllers/include/app/EquipmentController.h) 提交 [AddUnitCommand](../src_refactor/contracts/include/contracts/AddUnitCommand.h)，控制器检查定义、坐标、实例 ID 和比例，再同步调用注入的 Insert。注册表必须比控制器长寿，接收端负责 ID 唯一性。成功后画布发出 topologyChanged，失败不得写入或发布事件。测试使用内存容器替代场景。其他画布编辑命令还在迁移中。
+
+## 首轮验证记录
+
+Linux x86_64、Qt 6.11.1，验证版本为 cb2d0cb。独立验证脚本通过直接依赖检查、QtCore 计算与命令测试、设备测试，以及空白项目和 v23、v24 样例的启动检查。无界面测试程序的 Qt 动态依赖仅有 QtCore。
+
+另用临时兼容构建将原有 17 组测试链接到新版静态库，全部通过。该对照实验独立于 validate.py。测试所需的五路回流样例来自 `git show 91d8775:tests/test.json`，覆盖的是临时测试目录中的副本。ObjectPropertyChecks.cpp 使用编译选项 `-include editor/CanvasProperties.h` 补齐以前由属性面板间接引入的声明。未修改原版测试。原版测试样例隔离仍由待办 01 跟踪。
