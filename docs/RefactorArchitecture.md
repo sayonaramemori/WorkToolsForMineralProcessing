@@ -97,13 +97,31 @@
 ```bash
 cd src_refactor
 xmake f -P . -m debug
-python3 validate.py ../tests/v23-project.afs.json ../tests/test.json
+python3 validate.py
 xmake run -P . AutoFlotationSheetRefactor
 ```
 
 Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证程序先运行 check_layers.py，按 xmake.lua 中 layers 的顺序检查直接引用、私有头泄漏及反向依赖，然后构建并运行无界面计算、流程图、连接编辑、项目会话、画布控制器、结果指标、设备集成和启动测试。静态检查覆盖显式 include，无法证明运行时回调之间没有循环。
 
 新版应用名和组织名均为 AutoFlotationSheetRefactor，单独存储偏好与模板。已有项目可用“打开”导入。新版保存自定义设备时写入 definitionId 和兼容的内置 kind，缺少配置仍可显示和计算。旧版重新保存可能丢弃新增字段，应使用项目副本进行对照测试。
+
+## 固定回归数据与样例启动
+
+从 `46372d1` 起，[独立验证脚本](../src_refactor/validate.py) 从 [xmake.lua](../src_refactor/xmake.lua) 发现测试目标。默认运行 7 个专项测试和 [17 组回归测试](../src_refactor/tests/regression)，再检查空白启动和三份固定项目启动。原版的测试代码与数据保留作对照。独立版直接链接自己的模块，开发和运行测试都不需要读取 Git 历史、临时转发头或原版目录。
+
+[资源清单](../src_refactor/tests/fixtures/projects.qrc) 同时供 Qt 资源编译和 Python 验证脚本读取。依赖特定项目内容的测试通过 `:/fixtures/` 加载嵌入的只读样例。流程图和设备往返测试读取清单中的同一批文件。
+
+| 固定项目 | 来源 | 需要保持的行为 |
+|---|---|---|
+| [ball-mill-five-recycles.afs.json](../src_refactor/tests/fixtures/ball-mill-five-recycles.afs.json) | `91d8775` 的 `tests/test.json` | 球磨机入口五条回流支路，画布和 SVG 均有九处跨线桥。全流程唯一外部入料为 `12:feed`，来源汇合点不产生虚假外部入料 |
+| [copy-move.afs.json](../src_refactor/tests/fixtures/copy-move.afs.json) | `d506121` 的复制移动项目 | 复制、移动、模板存取和预览保留线路几何 |
+| [v23-project.afs.json](../src_refactor/tests/fixtures/v23-project.afs.json) | `d506121` 的 v23 项目 | 读取真实旧存档并迁移方案文字标注 |
+
+日常样例可用 `python3 validate.py ../tests/test.json` 追加启动检查。额外路径只参与打开项目的冒烟测试。不要用日常样例覆盖固定数据。新增场景时给文件取描述用途的名称，加入资源清单并记录需要保留的断言。
+
+新增回归组时在 `tests/regression/<名称>_test/` 放入一个入口和相关检查，用 `regression("名称_test", 依赖列表, 选项)` 注册。只有需要项目资源的组开启 `fixtures=true`。白盒测试按需通过 `internal` 指定模块，避免将私有头暴露给应用。设备命令的无界面检查由 `headless_test` 负责，计算断言集中在 `calculation_service_test`。
+
+在 Linux x86_64 和 Qt 6.11.1 下，仅复制 src_refactor 到无 Git 历史的空目录，排除 build 和 .xmake，重新配置并执行无参数验证。22 层引用检查、24 个测试、空白启动和三份固定项目启动均通过。仓库工作区追加当前日常样例的启动检查也通过。原版验证入口仍采用原版样例和断言。
 
 ## 用配置新增设备
 
@@ -214,4 +232,4 @@ prepare 在副本上编辑并校验，失败返回空值和错误信息。界面
 
 Linux x86_64、Qt 6.11.1，验证版本为 cb2d0cb。独立验证脚本通过直接依赖检查、QtCore 计算与命令测试、设备测试，以及空白项目和 v23、v24 样例的启动检查。无界面测试程序的 Qt 动态依赖仅有 QtCore。
 
-另用临时兼容构建将原有 17 组测试链接到新版静态库，全部通过。该对照实验独立于 validate.py。测试所需的五路回流样例来自 `git show 91d8775:tests/test.json`，覆盖的是临时测试目录中的副本。ObjectPropertyChecks.cpp 使用编译选项 `-include editor/CanvasProperties.h` 补齐以前由属性面板间接引入的声明。未修改原版测试。原版测试样例隔离仍由待办 01 跟踪。
+另用临时兼容构建将原有 17 组测试链接到新版静态库，全部通过。该对照实验独立于 validate.py。测试所需的五路回流样例来自 `git show 91d8775:tests/test.json`，覆盖的是临时测试目录中的副本。ObjectPropertyChecks.cpp 使用编译选项 `-include editor/CanvasProperties.h` 补齐以前由属性面板间接引入的声明。未修改原版测试。以上是早期对照实验的条件。新版自任务 01 起使用[固定回归数据](#固定回归数据与样例启动)。
