@@ -1,3 +1,4 @@
+#include "services/ProjectUndoManager.h"
 #include "app/MainWindow.h"
 
 #include "annotations/AnnotationItem.h"
@@ -58,8 +59,10 @@ void MainWindow::pasteFlowGroup() {
         statusBar()->showMessage(tr("剪贴板中没有可粘贴的流程单元或文字标注"), 3000);
         return;
     }
+    if (m_undoManager) m_undoManager->commitPending();
     const auto result = m_flowClipboard.paste(*static_cast<FlowsheetScene*>(m_scene), *m_document,
                                                [this] { return takeNextUnitId(); });
+    if (m_undoManager) m_undoManager->commitPending();
     synchronizePastedAnnotations(result);
     statusBar()->showMessage(tr("已粘贴 %1 个单元、%2 条连接、%3 个文字标注、%4 个药剂标注")
         .arg(result.units).arg(result.connections).arg(result.noteIds.size()).arg(result.reagents), 3000);

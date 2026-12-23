@@ -60,6 +60,7 @@ void ProjectUndoManager::scheduleCheckpoint(const QString& description) {
 }
 
 void ProjectUndoManager::commitPending() {
+    m_timer->stop();
     if (m_restoring || m_currentSnapshot.isEmpty()) return;
     const QByteArray next = ProjectSerializer::serialize(m_scene, m_document);
     if (next == m_currentSnapshot) {

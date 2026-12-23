@@ -15,7 +15,7 @@ local layers = {
     {"calculation", "contracts", "document", "model", "topology"},
     {"controllers", "core", "calculation", "contracts", "document", "model"},
     {"graphics", "core"},
-    {"editor", "contracts", "graphics"},
+    {"editor", "contracts", "graphics", "process"},
     {"adapters", "process", "editor", "graphics", "model"},
     {"annotations", "core", "document", "editor", "graphics", "topology"},
     {"persistence", "flowio", "process", "adapters", "calculation", "core", "document", "editor", "graphics", "model"},
@@ -86,4 +86,12 @@ target("process_graph_test")
     add_rules("qt.console")
     add_deps("flowio", "calculation")
     add_files("tests/ProcessGraphTest.cpp")
+    set_targetdir("build/tests")
+
+target("connection_commands_test")
+    set_default(false)
+    add_rules("qt.widgetapp")
+    add_frameworks("QtTest")
+    add_deps("history", "clipboard")
+    add_files("tests/ConnectionCommandsTest.cpp")
     set_targetdir("build/tests")

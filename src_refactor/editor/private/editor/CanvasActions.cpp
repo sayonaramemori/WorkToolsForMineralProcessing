@@ -30,6 +30,7 @@ ResizeSelectionResult CanvasActions::resizeSelection(FlowsheetScene& scene, doub
 }
 
 int CanvasActions::disconnectSelection(FlowsheetScene& scene) {
+    FlowsheetScene::EditScope edit(scene);
     int disconnected = 0;
     const auto selected = scene.selectedItems();
     QList<FeedJunctionItem*> feedJunctions;

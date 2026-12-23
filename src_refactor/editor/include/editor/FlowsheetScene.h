@@ -1,5 +1,6 @@
 #pragma once
 #include "graphics/CanvasInteraction.h"
+#include "process/ProcessCommand.h"
 
 #include <QGraphicsScene>
 #include <QSet>
@@ -18,6 +19,22 @@ class FlowsheetScene final : public QGraphicsScene, public CanvasGeometryHost, p
     Q_OBJECT
 public:
     explicit FlowsheetScene(QObject* parent = nullptr);
+
+    // Coalesce notifications, not writes. A partially accepted paste still
+    // publishes the successfully applied edits at the outermost boundary.
+    class EditScope {
+    public:
+        explicit EditScope(FlowsheetScene& scene) : m_scene(scene) { ++m_scene.m_editDepth; }
+        ~EditScope();
+        Q_DISABLE_COPY_MOVE(EditScope)
+    private:
+        FlowsheetScene& m_scene;
+    };
+    [[nodiscard]] ProcessGraph processGraph() const;
+    [[nodiscard]] bool replaceDesign(const ProcessDesign& design, QString* error);
+    void clear();
+    bool removeUnits(const QStringList& ids);
+    bool setExternalFeed(FeedJunctionItem* feed, bool enabled);
 
     // Normal connections preserve the manually arranged downstream layout.
     // Ctrl-drag requests the optional legacy alignment behavior.
@@ -47,8 +64,8 @@ public:
     [[nodiscard]] InputLineItem* inputAtDropPosition(const QPointF& scenePosition) const override;
     void refreshAppearance();
     void resetGeneratedIds();
-    void notifyTopologyChanged() override { emit topologyChanged(); }
-    void notifyRouteChanged() override { emit geometryChanged(); }
+    void notifyTopologyChanged() override;
+    void notifyRouteChanged() override;
 
 signals:
     void topologyChanged();
@@ -60,6 +77,15 @@ protected:
     void drawForeground(QPainter* painter, const QRectF& rect) override;
 
 private:
+    // Authoritative relationships. Unit properties still come from the device editor.
+    ProcessGraph m_graph;
+    int m_editDepth{0};
+    bool m_pendingTopology{false};
+    bool m_pendingGeometry{false};
+    bool submit(const ProcessCommand& command, FlotationUnitItem* align = nullptr,
+                const QPointF& delta = {});
+    void projectConnections(const ProcessGraph& next);
+    QString freeId(const QString& prefix, int start) const;
     bool m_movingComponent{false};
     bool m_dispatchingMouseMove{false};
     QSet<FlotationUnitItem*> m_groupMovedUnits;

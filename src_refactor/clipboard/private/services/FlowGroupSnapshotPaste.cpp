@@ -17,6 +17,7 @@ PasteResult paste(const Snapshot& snapshot, const QPointF& offset,
                   FlowsheetScene& scene, FlowsheetDocument& document,
                   const std::function<QString()>& nextUnitId) {
     PasteResult result; if (!snapshot.hasData()) return result;
+    FlowsheetScene::EditScope edit(scene);
     QHash<QString, FlotationUnitItem*> units; QHash<QString, ProductLineItem*> products;
     QHash<QString, QString> streamIds;
     for (const auto& source : snapshot.units) {
@@ -71,7 +72,7 @@ PasteResult paste(const Snapshot& snapshot, const QPointF& offset,
             if (!feed) break;
         }
         if (!feed) continue;
-        feed->setExternalFeed(data.hasExternalFeed);
+        scene.setExternalFeed(feed, data.hasExternalFeed);
         streamIds.insert(data.id + ":output", feed->outputStreamId());
         if (data.hasExternalFeed)
             streamIds.insert(data.id + ":external-feed", feed->externalFeedStreamId());

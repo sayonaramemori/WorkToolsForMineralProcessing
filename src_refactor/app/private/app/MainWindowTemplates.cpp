@@ -1,3 +1,4 @@
+#include "services/ProjectUndoManager.h"
 #include "ui/WorkspaceSidebar.h"
 #include "app/MainWindow.h"
 #include "app/FlowTemplatePreviewSession.h"
@@ -47,7 +48,9 @@ void MainWindow::insertFlowTemplate(const QString& id) {
     else m_templateInsertCount = 1;
     m_lastTemplateId = id; m_lastTemplateCenter = viewportCenter;
     const auto offset = viewportCenter - center + QPointF(40, 40) * m_templateInsertCount;
+    if (m_undoManager) m_undoManager->commitPending();
     const auto pasted = flow_group::paste(*snapshot, offset, *static_cast<FlowsheetScene*>(m_scene), *m_document, [this] { return takeNextUnitId(); });
+    if (m_undoManager) m_undoManager->commitPending();
     synchronizePastedAnnotations(pasted);
     statusBar()->showMessage(QString("已插入模板：%1 个设备、%2 个文字标注、%3 个药剂标注").arg(pasted.units).arg(pasted.noteIds.size()).arg(pasted.reagents), 4000);
 }

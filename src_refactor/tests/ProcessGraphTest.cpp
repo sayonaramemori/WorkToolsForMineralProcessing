@@ -1,3 +1,4 @@
+#include "process/ProcessCommand.h"
 #include "flowio/ProcessJson.h"
 #include "services/ProjectFormat.h"
 #include "document/FlowsheetDocument.h"
@@ -34,7 +35,33 @@ static void roundTrip(const QJsonObject& root) {
     CHECK(second == copy);
 }
 
+static void commands() {
+    ProcessGraph graph;
+    for (const auto* id : {"A", "B", "C", "D"}) graph.units.append(ProcessUnit{id});
+    auto apply = [&](const ProcessCommand& command) {
+        auto next = ProcessCommandDispatcher::prepare(graph, command);
+        CHECK(next);
+        graph = std::move(*next);
+    };
+    apply(ConnectStream{"A:left", "B"});
+    apply(ConnectStream{"B:left", "A", ConnectionMode::Automatic, "F"});
+    CHECK(graph.feedJunctions.first().hasExternalFeed);
+    CHECK(!ProcessCommandDispatcher::prepare(graph, DisconnectFeed{"F", "missing"}));
+    apply(DisconnectFeed{"F", {}});
+    apply(MergeProducts{"M", "C:right", "D:right"});
+    apply(ExtendMerge{"M", "B:right"});
+    apply(ConnectStream{"M:output", "B", ConnectionMode::Automatic, "F"});
+    CHECK(graph.feedJunctions.first().processStream == "A:left");
+    CHECK(!ProcessCommandDispatcher::prepare(graph, ExtendMerge{"M", "A:right"}));
+    apply(SplitMerge{"M"});
+    CHECK(graph.feedJunctions.isEmpty() && graph.connections.first().sourceStreamId == "A:left");
+    CHECK(!ProcessCommandDispatcher::prepare(graph, RemoveUnits{{"B","missing"}}));
+    apply(RemoveUnits{{"B","C"}});
+    CHECK(graph.units.size() == 2 && graph.connections.isEmpty());
+}
+
 int main(int argc, char** argv) {
+    commands();
     QCoreApplication app(argc, argv);
     ProcessDesign design;
     for (const auto& id : {"A", "B", "C", "D"}) design.appendUnit({id, {}});

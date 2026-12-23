@@ -144,9 +144,28 @@ void FlowsheetScene::resetGeneratedIds() {
     m_nextFeedJunctionId = maximumFeedMerge + 1;
 }
 
+FlowsheetScene::EditScope::~EditScope() {
+    if (--m_scene.m_editDepth) return;
+    const bool topology = m_scene.m_pendingTopology;
+    const bool geometry = m_scene.m_pendingGeometry;
+    m_scene.m_pendingTopology = m_scene.m_pendingGeometry = false;
+    if (topology) emit m_scene.topologyChanged();
+    else if (geometry) emit m_scene.geometryChanged();
+}
+
+void FlowsheetScene::notifyTopologyChanged() {
+    if (m_editDepth) m_pendingTopology = true;
+    else emit topologyChanged();
+}
+
+void FlowsheetScene::notifyRouteChanged() {
+    if (m_editDepth) m_pendingGeometry = true;
+    else emit geometryChanged();
+}
+
 void FlowsheetScene::refreshConnections() {
     FlowsheetRoutingCoordinator::refreshPaths(*this);
-    emit geometryChanged();
+    notifyRouteChanged();
 }
 
 void FlowsheetScene::refreshAppearance() {

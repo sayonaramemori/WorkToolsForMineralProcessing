@@ -4,296 +4,141 @@
 #include "graphics/items/InputLineItem.h"
 #include "graphics/items/MergeJunctionItem.h"
 #include "graphics/items/ProductLineItem.h"
-#include "graphics/FlotationGeometry.h"
+#include <QSignalBlocker>
+#include <algorithm>
 
 namespace afs {
+namespace {
+bool local(const FlowsheetScene* scene, const QGraphicsItem* item) {
+    return item && item->scene() == scene;
+}
+}
 
-bool FlowsheetScene::connectProduct(ProductLineItem* product, InputLineItem* input,
-                                    bool alignDownstream) {
-    if (!product || !input || !product->isAvailable()
-        || product->sourceUnit() == input->unit()) return false;
-    if (input->sourceProduct() || input->sourceMerge() || input->feedJunction()
-        || connectedComponent(product->sourceUnit()).contains(input->unit()))
-        return connectRecycle(product, input) != nullptr;
-
-    // Connections normally preserve the manually arranged diagram and are
-    // routed orthogonally. Ctrl-drag explicitly moves every kind of
-    // downstream unit (and its connected component) into alignment.
-    if (alignDownstream) {
-        const QPointF desiredInputStart = product->unconnectedEndScenePosition();
-        const QPointF currentInputStart = input->startScenePosition();
-        moveComponent(input->unit(), desiredInputStart - currentInputStart, true);
+ProcessGraph FlowsheetScene::processGraph() const {
+    ProcessGraph graph = m_graph;
+    graph.units.clear();
+    for (auto* item : items()) {
+        if (const auto* unit = dynamic_cast<FlotationUnitItem*>(item)) {
+            const auto& u = unit->unit();
+            graph.units.append({u.id, u.kind, u.definitionId, u.displayName, u.poolLabel, u.leftSplitPercent});
+        }
     }
-    product->setTargetUnit(input->unit());
-    input->setSourceProduct(product);
-    refreshConnections();
-    emit topologyChanged();
+    const auto byId = [](const auto& a, const auto& b) { return a.id < b.id; };
+    std::sort(graph.units.begin(), graph.units.end(), byId);
+    return graph;
+}
+
+void FlowsheetScene::clear() {
+    m_graph = {};
+    m_nextMergeId = m_nextFeedJunctionId = 1;
+    QGraphicsScene::clear();
+}
+
+QString FlowsheetScene::freeId(const QString& prefix, int start) const {
+    QSet<QString> used;
+    const auto graph = processGraph();
+    for (const auto& u : graph.units) used.insert(u.id);
+    for (const auto& m : m_graph.productMerges) used.insert(m.id);
+    for (const auto& f : m_graph.feedJunctions) used.insert(f.id);
+    while (used.contains(prefix + QString::number(start))) ++start;
+    return prefix + QString::number(start);
+}
+
+bool FlowsheetScene::submit(const ProcessCommand& command, FlotationUnitItem* align,
+                            const QPointF& delta) {
+    auto next = ProcessCommandDispatcher::prepare(processGraph(), command);
+    if (!next) return false;
+    const auto selected = selectedItems();
+    {
+        const QSignalBlocker block(this);
+        if (align && std::none_of(next->feedJunctions.cbegin(), next->feedJunctions.cend(),
+                [align](const auto& f) { return f.targetUnitId == align->unit().id; }))
+            moveComponent(align, delta, true);
+        projectConnections(*next);
+        if (next->productMerges.size() > m_graph.productMerges.size()) ++m_nextMergeId;
+        if (next->feedJunctions.size() > m_graph.feedJunctions.size()) ++m_nextFeedJunctionId;
+        ProcessDesign ordered{std::move(*next), {}};
+        ordered.canonicalize();
+        m_graph = std::move(ordered.graph);
+    }
+    if (selected != selectedItems()) emit selectionChanged();
+    notifyTopologyChanged();
     return true;
+}
+
+bool FlowsheetScene::connectProduct(ProductLineItem* product, InputLineItem* input, bool align) {
+    if (!local(this, product) || !local(this, input)) return false;
+    return submit(ConnectStream{product->streamId(), input->unit()->unit().id,
+                                ConnectionMode::Automatic, freeId("feed-merge-", m_nextFeedJunctionId)},
+                  align ? input->unit() : nullptr,
+                  product->unconnectedEndScenePosition() - input->startScenePosition());
 }
 
 bool FlowsheetScene::connectProductDirect(ProductLineItem* product, InputLineItem* input) {
-    if (!product || !input || !product->isAvailable() || input->sourceProduct() || input->sourceMerge()
-        || input->feedJunction() || product->sourceUnit() == input->unit()) return false;
-    product->setTargetUnit(input->unit());
-    input->setSourceProduct(product);
-    refreshConnections();
-    emit topologyChanged();
-    return true;
+    return local(this, product) && local(this, input)
+        && submit(ConnectStream{product->streamId(), input->unit()->unit().id, ConnectionMode::Direct});
 }
 
-FeedJunctionItem* FlowsheetScene::connectRecycle(
-    ProductLineItem* product, InputLineItem* input, const QString& id) {
-    if (!product || !input || !product->isAvailable()
-        || product == input->sourceProduct() || product->sourceUnit() == input->unit()
-        ) return nullptr;
-    if (auto* existing = input->feedJunction()) {
-        if (!existing->addRecycleProduct(product)) return nullptr;
-        product->setFeedJunction(existing);
-        emit topologyChanged();
-        return existing;
-    }
-    auto* processProduct = input->sourceProduct();
-    auto* processMerge = input->sourceMerge();
-    const QString junctionId = id.isEmpty()
-        ? QString("feed-merge-%1").arg(m_nextFeedJunctionId++) : id;
-    auto* junction = new FeedJunctionItem(
-        junctionId, product, input->unit(), processProduct, processMerge);
-    addItem(junction);
-    junction->setExternalFeed(!processProduct && !processMerge);
-    if (processProduct) {
-        processProduct->setTargetUnit(nullptr);
-        input->setSourceProduct(nullptr);
-        processProduct->setFeedJunction(junction);
-    } else if (processMerge) {
-        processMerge->setTargetUnit(nullptr);
-        input->setSourceMerge(nullptr);
-        processMerge->setFeedJunction(junction);
-    }
-    product->setFeedJunction(junction);
-    input->setFeedJunction(junction);
-    junction->updatePath();
-    emit topologyChanged();
-    return junction;
-}
-
-FeedJunctionItem* FlowsheetScene::connectMergedProduct(
-    MergeJunctionItem* merge, InputLineItem* input, const QString& id) {
-    if (!merge || !input || !merge->isAvailable()
-        || merge == input->sourceMerge()) return nullptr;
-    auto* target = input->unit();
-    bool sameTopology = false;
-    for (auto* product : merge->products())
-        sameTopology = sameTopology
-            || connectedComponent(product->sourceUnit()).contains(target);
-    // A persisted junction has an explicit ID and may precede its downstream links.
-    if (id.isEmpty() && !sameTopology && !input->sourceProduct() && !input->sourceMerge()
-        && !input->feedJunction()) return nullptr;
-
-    if (auto* existing = input->feedJunction()) {
-        if (!existing->addRecycleMerge(merge)) return nullptr;
-        merge->setFeedJunction(existing);
-        emit topologyChanged();
-        return existing;
-    }
-
-    auto* processProduct = input->sourceProduct();
-    auto* processMerge = input->sourceMerge();
-
-    const QString junctionId = id.isEmpty()
-        ? QString("feed-merge-%1").arg(m_nextFeedJunctionId++) : id;
-    auto* junction = new FeedJunctionItem(
-        junctionId, merge, target, processProduct, processMerge);
-    addItem(junction);
-    junction->setExternalFeed(!processProduct && !processMerge);
-    if (processProduct) {
-        processProduct->setTargetUnit(nullptr);
-        input->setSourceProduct(nullptr);
-        processProduct->setFeedJunction(junction);
-    } else if (processMerge) {
-        processMerge->setTargetUnit(nullptr);
-        input->setSourceMerge(nullptr);
-        processMerge->setFeedJunction(junction);
-    }
-    merge->setFeedJunction(junction);
-    input->setFeedJunction(junction);
-    junction->updatePath();
-    emit topologyChanged();
-    return junction;
-}
-
-bool FlowsheetScene::connectMerge(MergeJunctionItem* merge, InputLineItem* input,
-                                  bool alignDownstream) {
-    if (!merge || !input || !merge->isAvailable()) return false;
-    const auto component = connectedComponent(input->unit());
-    for (auto* product : merge->products())
-        if (component.contains(product->sourceUnit()))
-            return connectMergedProduct(merge, input) != nullptr;
-
-    if (input->sourceProduct() || input->sourceMerge() || input->feedJunction())
-        return connectMergedProduct(merge, input) != nullptr;
-
-    if (alignDownstream) {
-        const QPointF desiredInputStart = merge->outputEndPosition();
-        const QPointF currentInputStart = input->startScenePosition();
-        moveComponent(input->unit(), desiredInputStart - currentInputStart, true);
-    }
-    return connectMergeDirect(merge, input);
+bool FlowsheetScene::connectMerge(MergeJunctionItem* merge, InputLineItem* input, bool align) {
+    if (!local(this, merge) || !local(this, input)) return false;
+    return submit(ConnectStream{merge->outputStreamId(), input->unit()->unit().id,
+                                ConnectionMode::Automatic, freeId("feed-merge-", m_nextFeedJunctionId)},
+                  align ? input->unit() : nullptr, merge->outputEndPosition() - input->startScenePosition());
 }
 
 bool FlowsheetScene::connectMergeDirect(MergeJunctionItem* merge, InputLineItem* input) {
-    if (!merge || !input || !merge->isAvailable() || input->sourceProduct()
-        || input->sourceMerge() || input->feedJunction()) return false;
-    merge->setTargetUnit(input->unit());
-    input->setSourceMerge(merge);
-    refreshConnections();
-    emit topologyChanged();
-    return true;
+    return local(this, merge) && local(this, input)
+        && submit(ConnectStream{merge->outputStreamId(), input->unit()->unit().id, ConnectionMode::Direct});
 }
 
-bool FlowsheetScene::disconnectMerge(MergeJunctionItem* merge) {
-    if (!merge || !merge->targetUnit()) return false;
-    merge->targetUnit()->inputLine()->setSourceMerge(nullptr);
-    merge->setTargetUnit(nullptr);
-    refreshConnections();
-    emit topologyChanged();
-    return true;
+FeedJunctionItem* FlowsheetScene::connectRecycle(ProductLineItem* product, InputLineItem* input,
+                                                const QString& id) {
+    if (!local(this, product) || !local(this, input)) return nullptr;
+    const auto key = id.isEmpty() ? freeId("feed-merge-", m_nextFeedJunctionId) : id;
+    return submit(ConnectStream{product->streamId(), input->unit()->unit().id,
+                                ConnectionMode::Additional, key}) ? input->feedJunction() : nullptr;
 }
 
-bool FlowsheetScene::disconnectRecycle(FeedJunctionItem* junction) {
-    if (!junction) return false;
-    auto* input = junction->targetUnit()->inputLine();
-    for (auto* product : junction->recycleProducts()) product->setFeedJunction(nullptr);
-    for (auto* merge : junction->recycleMerges()) merge->setFeedJunction(nullptr);
-    input->setFeedJunction(nullptr);
-    if (auto* process = junction->processProduct()) {
-        process->setFeedJunction(nullptr);
-        process->setTargetUnit(junction->targetUnit());
-        input->setSourceProduct(process);
-    } else if (auto* process = junction->processMerge()) {
-        process->setFeedJunction(nullptr);
-        process->setTargetUnit(junction->targetUnit());
-        input->setSourceMerge(process);
-    }
-    removeItem(junction);
-    delete junction;
-    emit topologyChanged();
-    return true;
+FeedJunctionItem* FlowsheetScene::connectMergedProduct(MergeJunctionItem* merge, InputLineItem* input,
+                                                      const QString& id) {
+    if (!local(this, merge) || !local(this, input)) return nullptr;
+    const auto key = id.isEmpty() ? freeId("feed-merge-", m_nextFeedJunctionId) : id;
+    return submit(ConnectStream{merge->outputStreamId(), input->unit()->unit().id,
+                                ConnectionMode::Additional, key}) ? input->feedJunction() : nullptr;
 }
 
-bool FlowsheetScene::disconnectFeedSource(FeedJunctionItem* junction,
-                                          const QString& streamId) {
-    if (!junction || streamId.isEmpty()) return false;
-
-    ProductLineItem* selectedProduct = nullptr;
-    for (auto* product : junction->recycleProducts()) {
-        if (product->streamId() == streamId) {
-            selectedProduct = product;
-            break;
-        }
-    }
-    MergeJunctionItem* selectedMerge = nullptr;
-    if (!selectedProduct) {
-        for (auto* merge : junction->recycleMerges()) {
-            if (merge->outputStreamId() == streamId) {
-                selectedMerge = merge;
-                break;
-            }
-        }
-    }
-    if (!selectedProduct && !selectedMerge) return false;
-
-    const int sourceCount = junction->recycleProducts().size()
-        + junction->recycleMerges().size();
-    // Removing the last additional source collapses the now-redundant junction
-    // and restores its process source (or the external-feed input line).
-    if (sourceCount == 1) return disconnectRecycle(junction);
-
-    if (selectedProduct) {
-        selectedProduct->setFeedJunction(nullptr);
-        if (!junction->removeRecycleProduct(selectedProduct)) return false;
-    } else {
-        selectedMerge->setFeedJunction(nullptr);
-        if (!junction->removeRecycleMerge(selectedMerge)) return false;
-    }
-    emit topologyChanged();
-    return true;
+MergeJunctionItem* FlowsheetScene::mergeProducts(ProductLineItem* first, ProductLineItem* second,
+                                                const QString& id) {
+    if (!local(this, first) || !local(this, second)) return nullptr;
+    const auto key = id.isEmpty() ? freeId("merge-", m_nextMergeId) : id;
+    return submit(MergeProducts{key, first->streamId(), second->streamId()}) ? first->mergeJunction() : nullptr;
 }
 
+bool FlowsheetScene::addProductToMerge(ProductLineItem* product, MergeJunctionItem* merge) {
+    return local(this, product) && local(this, merge) && submit(ExtendMerge{merge->id(), product->streamId()});
+}
+bool FlowsheetScene::splitMerge(MergeJunctionItem* merge) {
+    return local(this, merge) && submit(SplitMerge{merge->id()});
+}
 bool FlowsheetScene::disconnectProduct(ProductLineItem* product) {
-    if (!product || !product->isConnected()) return false;
-    auto* target = product->targetUnit();
-    target->inputLine()->setSourceProduct(nullptr);
-    product->setTargetUnit(nullptr);
-    refreshConnections();
-    emit topologyChanged();
-    return true;
+    return local(this, product) && submit(DisconnectStream{product->streamId()});
 }
-
+bool FlowsheetScene::disconnectMerge(MergeJunctionItem* merge) {
+    return local(this, merge) && submit(DisconnectStream{merge->outputStreamId()});
+}
+bool FlowsheetScene::disconnectRecycle(FeedJunctionItem* feed) {
+    return local(this, feed) && submit(DisconnectFeed{feed->id(), {}});
+}
+bool FlowsheetScene::disconnectFeedSource(FeedJunctionItem* feed, const QString& stream) {
+    return local(this, feed) && !stream.isEmpty() && submit(DisconnectFeed{feed->id(), stream});
+}
+bool FlowsheetScene::setExternalFeed(FeedJunctionItem* feed, bool enabled) {
+    return local(this, feed) && submit(SetExternalFeed{feed->id(), enabled});
+}
 bool FlowsheetScene::removeUnit(FlotationUnitItem* unit) {
-    if (!unit || unit->scene() != this) return false;
-
-    auto* input = unit->inputLine();
-    if (auto* feed = input->feedJunction()) disconnectRecycle(feed);
-    if (auto* source = input->sourceProduct()) disconnectProduct(source);
-    if (auto* source = input->sourceMerge()) disconnectMerge(source);
-
-    const auto products = unit->products();
-    for (auto* product : products) {
-        if (auto* feed = product->feedJunction()) {
-            if (feed->processProduct() == product) {
-                product->setFeedJunction(nullptr);
-                feed->clearProcessSource();
-                emit topologyChanged();
-            } else {
-                disconnectFeedSource(feed, product->streamId());
-            }
-        }
-        if (auto* merge = product->mergeJunction()) splitMerge(merge);
-        if (product->targetUnit()) disconnectProduct(product);
-    }
-
-    removeItem(unit);
-    delete unit;
-    refreshConnections();
-    emit topologyChanged();
-    return true;
+    return local(this, unit) && removeUnits({unit->unit().id});
 }
-
-MergeJunctionItem* FlowsheetScene::mergeProducts(
-    ProductLineItem* first, ProductLineItem* second, const QString& id) {
-    if (!first || !second || first == second || !first->isAvailable() || !second->isAvailable()
-        || first->sourceUnit() == second->sourceUnit()) return nullptr;
-    const QString junctionId = id.isEmpty() ? QString("merge-%1").arg(m_nextMergeId++) : id;
-    auto* junction = new MergeJunctionItem(junctionId, first, second);
-    addItem(junction);
-    first->setMergeJunction(junction);
-    second->setMergeJunction(junction);
-    junction->updatePath();
-    emit topologyChanged();
-    return junction;
+bool FlowsheetScene::removeUnits(const QStringList& ids) {
+    return submit(RemoveUnits{ids});
 }
-
-bool FlowsheetScene::addProductToMerge(ProductLineItem* product, MergeJunctionItem* junction) {
-    if (!product || !junction || !product->isAvailable() || !junction->isAvailable()) return false;
-    for (auto* existing : junction->products())
-        if (existing->sourceUnit() == product->sourceUnit()) return false;
-    if (!junction->addProduct(product)) return false;
-    product->setMergeJunction(junction);
-    junction->updatePath();
-    emit topologyChanged();
-    return true;
-}
-
-bool FlowsheetScene::splitMerge(MergeJunctionItem* junction) {
-    if (!junction) return false;
-    if (junction->targetUnit()) disconnectMerge(junction);
-    if (auto* feedJunction = junction->feedJunction())
-        disconnectRecycle(feedJunction);
-    for (auto* product : junction->products()) product->setMergeJunction(nullptr);
-    removeItem(junction);
-    delete junction;
-    emit topologyChanged();
-    return true;
-}
-
 } // namespace afs

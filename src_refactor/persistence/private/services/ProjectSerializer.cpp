@@ -4,7 +4,6 @@
 #include "services/FlowsheetCalculationService.h"
 #include "services/ProjectJsonReader.h"
 #include "services/ProjectJsonWriter.h"
-#include "services/ProjectSceneRestorer.h"
 #include "services/ProjectSerializationData.h"
 
 #include <QFile>
@@ -59,7 +58,7 @@ bool ProjectSerializer::deserialize(FlowsheetScene& scene, FlowsheetDocument& do
     project_serialization::ProjectData data;
     if (!ProjectJsonReader::parse(contents, data, errorMessage)) return false;
 
-    if (!ProjectSceneRestorer::restore(data.design, scene, errorMessage)) return false;
+    if (!scene.replaceDesign(data.design, errorMessage)) return false;
     document.replaceProjectData(data.annotations, data.productNames,
                                 data.annotationTextSettings, data.exportStreamOrder);
     document.setComponents(data.components);

@@ -32,7 +32,7 @@ bool MainWindow::confirmSaveBeforeDestructiveAction() {
 
 void MainWindow::newProject() {
     if (!confirmSaveBeforeDestructiveAction()) return;
-    m_loadingProject = true; m_annotationManager->clearGraphicsItems(); m_scene->clear();
+    m_loadingProject = true; m_annotationManager->clearGraphicsItems(); static_cast<FlowsheetScene*>(m_scene)->clear();
     m_document->replaceProjectData({}, {});
     m_document->setComponents({{DefaultComponentId, DefaultComponentName}});
     m_nextUnitId = 1;
@@ -57,9 +57,15 @@ bool MainWindow::deleteSelectedUnits() {
     if (QMessageBox::question(this, tr("删除浮选单元"), prompt,
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return true;
     m_annotationManager->clearGraphicsItems();
-    int removed = 0;
+    QStringList ids;
+    for (auto* unit : selectedUnits) ids.append(unit->unit().id);
     auto* flowsheet = static_cast<FlowsheetScene*>(m_scene);
-    for (auto* unit : selectedUnits) if (flowsheet->removeUnit(unit)) ++removed;
+    if (!flowsheet->removeUnits(ids)) {
+        m_annotationManager->synchronize();
+        statusBar()->showMessage(tr("无法删除选中的单元"), 4000);
+        return true;
+    }
+    const auto removed = ids.size();
     const auto streamIds = CanvasTopologyBuilder::build(*flowsheet).graph.streamIds();
     m_document->removeUnknownStreams(QSet<QString>(streamIds.cbegin(), streamIds.cend()));
     m_annotationManager->synchronize(); updateNextUnitId();

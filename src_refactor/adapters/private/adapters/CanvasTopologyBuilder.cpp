@@ -11,36 +11,28 @@
 namespace afs {
 ProcessDesign CanvasTopologyBuilder::capture(const FlowsheetScene& scene) {
     ProcessDesign design;
+    design.graph = scene.processGraph();
     for (auto* item : scene.items()) {
         if (auto* unit = dynamic_cast<FlotationUnitItem*>(item)) {
-            QHash<QString, double> lengths;
+            const auto& u = unit->unit();
+            auto& layout = design.layout.units[u.id];
+            layout = {u.position, u.width, u.bodyHeight, u.ballMillDiameter, u.inputLength, {}};
             for (auto* product : unit->products()) {
                 if (auto length = product->terminalLengthOverride())
-                    lengths.insert(productSideSuffix(product->side()).mid(1), *length);
-                if (auto* target = product->targetUnit()) {
-                    design.graph.connections.append({product->streamId(), target->unit().id});
-                    if (auto y = product->manualRouteY()) design.layout.routes[product->streamId()].y = y;
-                }
+                    layout.terminalLengths.insert(productSideSuffix(product->side()).mid(1), *length);
+                if (auto y = product->manualRouteY()) design.layout.routes[product->streamId()].y = y;
             }
-            design.appendUnit(unit->unit(), std::move(lengths));
         } else if (auto* merge = dynamic_cast<MergeJunctionItem*>(item)) {
-            ProductMerge record{merge->id()};
-            for (auto* product : merge->products()) record.streamIds.append(product->streamId());
-            if (merge->targetUnit()) record.targetUnitId = merge->targetUnit()->unit().id;
-            if (auto y = merge->manualMergeY()) design.layout.mergeYs.insert(record.id, *y);
-            design.graph.productMerges.append(std::move(record));
+            if (auto y = merge->manualMergeY()) design.layout.mergeYs.insert(merge->id(), *y);
         } else if (auto* feed = dynamic_cast<FeedJunctionItem*>(item)) {
-            FeedJunction record{feed->id(), feed->targetUnit()->unit().id};
-            record.hasExternalFeed = feed->hasExternalFeed();
-            if (feed->processProduct()) record.processStream = feed->processProduct()->streamId();
-            if (feed->processMerge()) record.processStream = feed->processMerge()->outputStreamId();
-            for (auto* product : feed->recycleProducts()) record.additionalStreams.append(product->streamId());
-            for (auto* merge : feed->recycleMerges()) record.additionalStreams.append(merge->outputStreamId());
-            for (const auto& id : record.additionalStreams) {
-                if (feed->manualRouteXs().contains(id)) design.layout.routes[id].x = feed->manualRouteXs().value(id);
-                if (feed->manualRouteYs().contains(id)) design.layout.routes[id].y = feed->manualRouteYs().value(id);
-            }
-            design.graph.feedJunctions.append(std::move(record));
+            const auto save = [&](const QString& id) {
+                const auto x = feed->manualRouteXs().constFind(id);
+                const auto y = feed->manualRouteYs().constFind(id);
+                if (x != feed->manualRouteXs().cend()) design.layout.routes[id].x = *x;
+                if (y != feed->manualRouteYs().cend()) design.layout.routes[id].y = *y;
+            };
+            for (auto* p : feed->recycleProducts()) save(p->streamId());
+            for (auto* m : feed->recycleMerges()) save(m->outputStreamId());
         }
     }
     design.canonicalize();
@@ -49,7 +41,7 @@ ProcessDesign CanvasTopologyBuilder::capture(const FlowsheetScene& scene) {
 
 FlowsheetSnapshot CanvasTopologyBuilder::build(const FlowsheetScene& scene) {
     QString error;
-    auto result = capture(scene).graph.snapshot(&error);
+    auto result = scene.processGraph().snapshot(&error);
     if (!result) qWarning().noquote() << error;
     return result.value_or(FlowsheetSnapshot{});
 }
