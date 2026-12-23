@@ -24,13 +24,33 @@
 | calculation | 输入装配、多组分计算、诊断 | 不读取场景 |
 | persistence | 项目格式、校验、恢复与版本兼容 | 不弹窗 |
 | history | 撤销、重做、保存点 | 不定义项目格式 |
-| clipboard | 流程组、药剂和模板 | 不复用原图元的地址 |
+| clipboard | 流程组的值快照、复制粘贴与药剂剪贴板 | 不读写模板库或项目文件 |
+| templates | FlowTemplateStore 管理模板文件，复用流程组快照和项目编解码 | 不持有活动窗口和项目会话 |
 | export | 图像、SVG、Excel | 不改变项目 |
 | preferences | 主题、最近项目 | 不写项目格式 |
 | ui | 控件、表格、对话框、预览 | 不读取活动文档或访问项目服务 |
 | controllers | 处理表格命令、计算预览 | 不依赖窗口或停靠面板 |
 | session | ProjectSession 管理项目对象，ProjectController 协调存取与恢复，CanvasController 和 CanvasClipboard 处理画布用例 | 不持有窗口、不弹窗、不写用户偏好 |
 | app | 唯一的窗口装配和应用入口 | 不实现求解公式 |
+
+## 服务目录与依赖
+
+新版服务的头文件路径以所属模块开头。调用方在 [xmake.lua](../src_refactor/xmake.lua) 的 layers 表声明直接依赖，通过 `#include "模块名/头文件.h"` 使用公开接口。原版 `services/` 前缀只适用于原版源码。跨模块迁移时同步检查 Qt 元对象编译所需的头文件、独立测试目标和公开契约中的引用。
+
+| 业务 | 公开入口 | 维护边界 |
+|---|---|---|
+| 计算 | [calculation/FlowsheetCalculationService.h](../src_refactor/calculation/include/calculation/FlowsheetCalculationService.h)、[calculation/CalculationDiagnostics.h](../src_refactor/calculation/include/calculation/CalculationDiagnostics.h) | 输入装配留在 calculation/private，只有计算白盒测试显式加入该路径 |
+| 流程文件 | [flowio/ProjectFormat.h](../src_refactor/flowio/include/flowio/ProjectFormat.h)、[flowio/ProcessJson.h](../src_refactor/flowio/include/flowio/ProcessJson.h) | 在 QtCore 下读取格式版本、流程与布局 |
+| 整体项目 | [persistence/ProjectSerializer.h](../src_refactor/persistence/include/persistence/ProjectSerializer.h) | JSON 读写、临时数据结构和项目升级细节留在 persistence/private |
+| 撤销历史 | [history/ProjectUndoManager.h](../src_refactor/history/include/history/ProjectUndoManager.h) | 通过 persistence 创建和恢复项目快照 |
+| 剪贴板 | [clipboard/FlowGroupClipboard.h](../src_refactor/clipboard/include/clipboard/FlowGroupClipboard.h)、[clipboard/ReagentClipboard.h](../src_refactor/clipboard/include/clipboard/ReagentClipboard.h) | 通过 [FlowGroupSnapshotOperations](../src_refactor/clipboard/include/clipboard/FlowGroupSnapshotOperations.h) 捕获或粘贴值快照 |
+| 模板库 | [templates/FlowTemplateStore.h](../src_refactor/templates/include/templates/FlowTemplateStore.h) | 依赖 clipboard 的快照接口和 persistence 的项目编码。普通复制粘贴无需加载模板库 |
+| 导出 | [export/ExcelDataExporter.h](../src_refactor/export/include/export/ExcelDataExporter.h)、[export/RasterExporter.h](../src_refactor/export/include/export/RasterExporter.h)、[export/SvgExporter.h](../src_refactor/export/include/export/SvgExporter.h) | 工作表构造与工作簿写入保留在 export/private |
+| 本机偏好 | [preferences/ThemeService.h](../src_refactor/preferences/include/preferences/ThemeService.h)、[preferences/RecentProjectService.h](../src_refactor/preferences/include/preferences/RecentProjectService.h) | 管理主题与最近项目，不依赖项目序列化 |
+
+[依赖检查](../src_refactor/check_layers.py)拒绝在模块的 include 或 private 下恢复 services 目录，并检查旧前缀、显式列出的构建文件和测试中的项目头文件是否存在。测试目标实际能访问的头文件范围由各自的构建配置验证。修改模板文件格式时运行 connection_commands_test，修改剪贴板行为时同时运行 canvas_controller_test。
+
+`8a980ac` 在 Linux x86_64、Qt 6.11.1 下用仅含新版源码的副本执行 `xmake f -P . -m debug --ccache=n` 和 `python3 validate.py`，另传入仓库三份项目与历史五路回流样例。应用、七个独立测试和启动检查全部通过。工作区增量构建也通过。原有 17 组兼容测试沿用首轮验证条件，额外在临时测试目录提供从旧 `services/` 头文件路径到上表新路径的转发头，全部通过。新版构建不提供这些转发头，外部调用方需要更新 include。
 
 ## 已确定的技术决策
 
@@ -40,7 +60,7 @@
 |---|---|
 | QtCore | core、model、process、flowio、topology、contracts、document、calculation、controllers |
 | QtGui | 颜色转换、符号绘制、路径等表现细节 |
-| QtWidgets | ui、graphics、editor、annotations、session、app 及依赖场景的适配器 |
+| QtWidgets | ui、graphics、editor、annotations、session、templates、app 及依赖场景的适配器 |
 | QtSvg | 导出实现和最终链接 |
 
 目标是让项目编解码仅依赖 QtCore。现阶段 persistence 还调用编辑器恢复场景，history 使用场景快照，clipboard 有图元引用，不能视为纯领域库。迁移顺序为先提取纯数据编解码，再替换场景恢复和历史快照。不要给这些过渡模块增加新业务规则。
