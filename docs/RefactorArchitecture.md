@@ -17,7 +17,9 @@
 | document | FlowsheetDocument 管理方案、测量、共享设置和计算结果 | 不操作图元 |
 | graphics | 图元、几何、符号和画布宿主端口 | 不引用具体编辑器 |
 | editor | FlowsheetScene 管理连接、移动、选择及布线 | 不调用求解器 |
-| adapters | CanvasTopologyBuilder 将画布转换为快照或定位索引 | 不写入测量 |
+| process | ProcessGraph 校验连接并生成计算快照，ProcessLayout 保存几何 | 不持有图元或文档 |
+| flowio | ProcessJson 读写项目中的流程与布局 | 不调用场景、计算服务或 UI |
+| adapters | CanvasTopologyBuilder 提取流程设计或定位索引 | 不写入测量，不重复实现连接规则 |
 | annotations | 标注锚点、格式和交互 | 不改拓扑 |
 | calculation | 输入装配、多组分计算、诊断 | 不读取场景 |
 | persistence | 项目格式、校验、恢复与版本兼容 | 不弹窗 |
@@ -35,7 +37,7 @@
 
 | 编译权限 | 层 |
 |---|---|
-| QtCore | core、model、topology、contracts、document、calculation、controllers |
+| QtCore | core、model、process、flowio、topology、contracts、document、calculation、controllers |
 | QtGui | 颜色转换、符号绘制、路径等表现细节 |
 | QtWidgets | ui、graphics、editor、annotations、app 及依赖场景的适配器 |
 | QtSvg | 导出实现和最终链接 |
@@ -48,7 +50,7 @@
 2. 命令入口校验稳定 ID、约束和参数。失败返回错误，不发布成功事件。一次批量编辑合并为一个撤销单元。画布现有直接编辑路径逐步迁移，禁止新增 UI 直写文档的捷径。
 3. 项目会话内使用类型化 Qt 信号。拓扑变更使各方案结果失效，测量变更仅影响当前方案，几何和选择变化不重算。订阅者依据 ID 重新读取状态，禁止全局事件单例和在刷新中重发原命令。
 4. 计算接收拓扑快照及测量，生成结果值。预览不写入项目，正式计算由应用层提交。持久化、导出和选择定位均不得成为计算入口的依赖。
-5. 按稳定 ID 关联设备、布局和图形。目标模型由 ProcessUnit 管理类型和端口，UnitLayout 管理坐标、尺寸及路线，图元负责显示和交互。目前 FlotationUnit 是兼容载体，既有位置字段随存档保留。禁止在设备定义中存储图元指针。
+5. 按稳定 ID 关联设备、布局和图形。ProcessUnit 管理类型和端口，UnitLayout 管理坐标与尺寸，ProcessLayout 管理设备布局和手动路线，图元负责显示和交互。目前 FlotationUnit 是兼容载体，既有位置字段随存档保留。禁止在设备定义中存储图元指针。
 6. 画布图元只经 CanvasGeometryHost、CanvasConnectionHost 请求宿主操作。装配层先建文档和场景，后建控制器及视图，退出按相反顺序断开订阅。不要缓存可能在撤销恢复时销毁的图元。
 
 ## 设备扩展协议
@@ -84,6 +86,21 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 | defaultWidth、defaultHeight | 宽 160 至 720，高 30 至 5000 |
 
 扩展现有组合只需新增配置。新增真正的符号或计算行为时需要修改注册逻辑、图形策略或求解规则，同时补充独立测试。不要让配置文件执行脚本。
+
+## 流程模型与布局边界
+
+[ProcessDesign](../src_refactor/process/include/process/ProcessGraph.h) 组合两份值数据。graph 保存设备、普通连接、产品合流和入料汇合。layout 按设备 ID 保存坐标、尺寸、直径及线长，按来源物流 ID 保存路线，按合流 ID 保存手动高度。改变布局不修改 graph。分支顺序影响布线，不能随意重排。
+
+- 无界面读取时，先解析项目 JSON，再调用 `ProcessJson::read(root, design, &error, &snapshot)`。成功时同时得到设计和快照。失败时保留原输出。这里只处理 v23 和 v24 的流程区段，项目方案、文字和样式仍由 persistence 处理。
+- 无界面修改时，在设计副本中编辑连接，调用 `canonicalize()` 统一顺序，再调用 `graph.snapshot(&error)`。仅在校验通过后替换原设计。校验拒绝端口复用、悬空引用、重复节点和非法支路，但允许回路与尚未填完测量的流程。求解可行性由计算层判断。
+- 交互编辑目前仍由画布接收。计算和保存经 `CanvasTopologyBuilder::capture(scene)` 取值。计算只读 graph，保存由 `ProcessJson::write(design, root)` 更新四个流程数组，调用者负责其余项目字段和版本。不要同时维护可写的场景副本和可写的缓存图。
+- 恢复时先在 QtCore 层校验，再把图元建在临时场景。全部连接恢复成功后才转移到当前场景，避免清空活动项目后再发现错误。已计算方案直接复用解析时的快照。用户拖拽时的自动连线判断不应重新决定已存档的连接类型。
+
+### 验证记录
+
+`7ff8414` 在 Linux 上通过 20 层依赖检查。[process_graph_test](../src_refactor/tests/ProcessGraphTest.cpp) 的 Qt 动态依赖仅有 QtCore，覆盖布局无关性、无效连接、回流、流程往返和物料平衡。[equipment_test](../src_refactor/tests/EquipmentTest.cpp) 比对无界面读取与重建后画布的端口、物流、坐标及路线，并检查失败时项目不变。
+
+另用原版 CanvasTopologyBuilder 对照当前三个项目样例及 `91d8775:tests/test.json`，节点和物流顺序、端口、报表、产品和终端描述均一致。最大样例含 74 个节点、118 条物流。沿用首轮临时兼容构建，17 组测试全部通过。
 
 ## 已落地的设备命令
 
