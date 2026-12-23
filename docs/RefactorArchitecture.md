@@ -29,7 +29,7 @@
 | preferences | 主题、最近项目 | 不写项目格式 |
 | ui | 控件、表格、对话框、预览 | 不读取活动文档或访问项目服务 |
 | controllers | 处理表格命令、计算预览 | 不依赖窗口或停靠面板 |
-| session | ProjectSession 管理项目对象，ProjectController 协调项目切换、保存与恢复 | 不持有窗口、不弹窗、不写用户偏好 |
+| session | ProjectSession 管理项目对象，ProjectController 协调存取与恢复，CanvasController 和 CanvasClipboard 处理画布用例 | 不持有窗口、不弹窗、不写用户偏好 |
 | app | 唯一的窗口装配和应用入口 | 不实现求解公式 |
 
 ## 已确定的技术决策
@@ -56,7 +56,7 @@
 
 ## 项目会话与保存协议
 
-每个窗口拥有一个 [ProjectSession](../src_refactor/session/include/app/ProjectSession.h)。会话按声明顺序构造文档、场景、标注管理器、表格控制器、计算控制器和 [ProjectController](../src_refactor/session/include/app/ProjectController.h)。项目控制器持有撤销管理器。窗口先释放借用这些对象的面板并解绑视图，会话再停止延时提交、移除标注、清空场景。会话也可在 QApplication 下独立运行。
+每个窗口拥有一个 [ProjectSession](../src_refactor/session/include/app/ProjectSession.h)。会话按声明顺序构造文档、场景、标注管理器、表格控制器、计算控制器和 [ProjectController](../src_refactor/session/include/app/ProjectController.h)。项目控制器持有撤销管理器。最后构造画布控制器和画布剪贴板，借用前述对象。窗口先释放借用这些对象的面板并解绑视图，会话再停止延时提交、移除标注、清空场景。会话也可在 QApplication 下独立运行。
 
 - 装配完显示信号后调用 create(center) 或 open(path, error)。同一窗口切换项目时复用会话内的对象，成功后重建历史基线。禁止跨项目保留图元地址。不同会话分别维护路径、场景、计算状态和历史。
 - 打开文件前由窗口确认是否保存。解析、流程校验和临时场景构建完成后，场景发出 designAboutToBeReplaced，标注管理器才可释放旧图元。失败时保留原路径、文档、场景和历史。最近项目和视口只在成功后更新。
@@ -81,7 +81,7 @@ python3 validate.py ../tests/v23-project.afs.json ../tests/test.json
 xmake run -P . AutoFlotationSheetRefactor
 ```
 
-Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证程序先运行 check_layers.py，按 xmake.lua 中 layers 的顺序检查直接引用、私有头泄漏及反向依赖，然后构建并运行无界面计算、流程图、连接编辑、项目会话、设备集成和启动测试。静态检查覆盖显式 include，无法证明运行时回调之间没有循环。
+Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证程序先运行 check_layers.py，按 xmake.lua 中 layers 的顺序检查直接引用、私有头泄漏及反向依赖，然后构建并运行无界面计算、流程图、连接编辑、项目会话、画布控制器、设备集成和启动测试。静态检查覆盖显式 include，无法证明运行时回调之间没有循环。
 
 新版应用名和组织名均为 AutoFlotationSheetRefactor，单独存储偏好与模板。已有项目可用“打开”导入。新版保存自定义设备时写入 definitionId 和兼容的内置 kind，缺少配置仍可显示和计算。旧版重新保存可能丢弃新增字段，应使用项目副本进行对照测试。
 
@@ -150,7 +150,24 @@ prepare 在副本上编辑并校验，失败返回空值和错误信息。界面
 
 ## 已落地的设备命令
 
-菜单以值捕获 definitionId，当前窗口持有注册表。界面只负责收集分流比例、分配实例 ID 和获取视口中心。向 [EquipmentController](../src_refactor/controllers/include/app/EquipmentController.h) 提交 [AddUnitCommand](../src_refactor/contracts/include/contracts/AddUnitCommand.h)，控制器检查定义、坐标、实例 ID 和比例，再同步调用注入的 Insert。注册表必须比控制器长寿，接收端负责 ID 唯一性。成功后画布发出 topologyChanged，失败不得写入或发布事件。测试使用内存容器替代场景。连接命令见上节。
+菜单以值捕获 definitionId，画布控制器持有注册表。界面加载配置、收集分流比例并获取视口中心。画布控制器分配实例 ID，向 [EquipmentController](../src_refactor/controllers/include/app/EquipmentController.h) 提交 [AddUnitCommand](../src_refactor/contracts/include/contracts/AddUnitCommand.h)，控制器检查定义、坐标、实例 ID 和比例，再同步调用注入的 Insert。注册表必须比控制器长寿，接收端负责 ID 唯一性。成功后画布发出 topologyChanged，失败不得写入或发布事件。测试使用内存容器替代场景。连接命令见上节。
+
+## 画布编辑与选择协议
+
+[CanvasController](../src_refactor/session/include/app/CanvasController.h) 和 [CanvasClipboard](../src_refactor/session/include/app/CanvasClipboard.h) 由同一个 ProjectSession 持有。两者只接收所需依赖，在 QApplication 下可直接构造会话测试。它们不持有主窗口、表格面板或视图。窗口负责快捷键、确认框、视口移动和消息展示。
+
+| 请求 | 调用规则 |
+|---|---|
+| 创建设备与编辑属性 | 调用 addEquipment、apply、renameUnit 或 renameStream。属性编辑携带 properties() 返回的 objectKey，控件刷新时重新取值。改名刷新物流显示，保留计算结果。 |
+| 删除设备 | 用 selectedUnits() 的值构造确认消息，确认后传 ID 列表给 removeUnits。命令校验通过后才发出 unitsAboutToBeRemoved 清理图形标注。成功后按剩余物流清除失效数据。 |
+| 画布选择 | tableSelectionChanged 发出设备 ID 集和首个所选图元关联的物流 ID。窗口同步更新筛选和行选择。回调不得延迟回发定位命令。 |
+| 表格或问题定位 | selectStream 或 locateIssue 返回可选的场景坐标。定位期间同步阻止反向表格更新，保留行筛选。无匹配时保留原选择。 |
+| 复制粘贴 | copySelection 识别流程组、文字或单个药剂，kind 决定快捷键粘贴路径。药剂菜单可单独调用 copyReagent 和 pasteReagent。目标物流在写入前重新校验。 |
+| 插入模板 | captureTemplate 和 insertTemplate 使用值快照，独立于快捷键剪贴板。模板名称、存储和视口偏移仍由窗口协调。 |
+
+一批粘贴只读取一次场景占用的设备、产品合流和入料汇合 ID，按递增顺序分配空闲数字。流程组、模板和药剂粘贴在写入前后提交历史，整批一步撤销。剪贴板属于会话，同窗口切换文件沿用复制值，不跨窗口共享。方案管理和导出仍由 app 协调。
+
+`c5ed8db` 在 Linux 和 Qt 6.11.1 下通过 21 层共 229 个文件的直接引用检查、独立验证和四份项目的启动检查。[画布测试](../src_refactor/tests/CanvasControllerTest.cpp)仅链接 session 及其依赖，模拟表格回发定位请求，验证同步期间不会重入。另按首轮记录重新编译并运行 17 组兼容测试，全部通过。
 
 ## 首轮验证记录
 
