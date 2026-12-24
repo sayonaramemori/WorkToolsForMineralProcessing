@@ -17,7 +17,9 @@ ProjectController::ProjectController(ProjectSession& session)
               m_replacing = false;
               emit projectRestored();
           }, this) {
-    connect(&session.scene, &FlowsheetScene::unitsMoving, &m_history, &ProjectUndoManager::noteMovement);
+    connect(&session.scene, &FlowsheetScene::geometryChanged, &m_history, &ProjectUndoManager::noteMovement);
+    connect(&session.document, &FlowsheetDocument::measurementChanged, &m_history,
+            [this](const QString& id) { if (!id.isEmpty()) m_history.noteMeasurements(); });
     connect(&m_history, &ProjectUndoManager::unitRenamed, this, [this] { refreshStreams(true); });
     connect(&session.scene, &FlowsheetScene::topologyChanged, this, [this] {
         // Deserialization has already recalculated the saved scenarios.

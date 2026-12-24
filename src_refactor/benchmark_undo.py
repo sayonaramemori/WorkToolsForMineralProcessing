@@ -42,13 +42,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repeats', type=int, default=1, help='Processes per case (48 edits each)')
     parser.add_argument('--output', type=Path, help='Save raw timings and memory readings as JSON')
-    parser.add_argument('--moves', action='store_true', help='Only benchmark moving connected units')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--local", action="store_true", help="Resize, measurement and mixed edits")
+    group.add_argument('--moves', action='store_true', help='Only benchmark moving connected units')
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error('--repeats must be positive')
     subprocess.run(['xmake', 'build', '-P', '.', 'undo_benchmark'], cwd=root, check=True)
     results = []
-    for units, scenarios, mode in (move_cases if args.moves else cases):
+    selected = move_cases if args.moves else cases
+    if args.local:
+        selected = [(n, 5, mode) for n in (50, 200) for mode in ("resize", "measure", "mixed")]
+    for units, scenarios, mode in selected:
         runs = []
         for _ in range(args.repeats):
             with TemporaryDirectory() as sandbox:

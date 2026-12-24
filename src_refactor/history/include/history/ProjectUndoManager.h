@@ -21,6 +21,7 @@ public:
                        QObject* parent = nullptr);
 
     void initialize();
+    void noteMeasurements() { if (!m_restoring) m_measurementsChanged = true; }
     void noteMovement() { if (!m_restoring) m_unitsMoved = true; }
     void scheduleCheckpoint(const QString& description = QStringLiteral("编辑项目"));
     bool renameUnit(const UnitRename& change);
@@ -44,6 +45,7 @@ signals:
     void restoreFailed(const QString& message);
 
 private:
+    bool m_measurementsChanged{false};
     bool m_unitsMoved{false};
     void replayMovement(const MovementState& state);
     std::optional<UnitRename> m_rename;

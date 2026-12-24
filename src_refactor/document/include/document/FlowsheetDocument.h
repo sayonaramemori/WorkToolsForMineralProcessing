@@ -1,6 +1,6 @@
 #pragma once
 
-#include "document/StreamMeasurement.h"
+#include "document/MeasurementEdit.h"
 #include "document/ExperimentScenario.h"
 #include "document/ComponentDefinition.h"
 #include "topology/TopologyTypes.h"
@@ -29,6 +29,7 @@ public:
         return m_annotationTextSettings;
     }
     void setAnnotationTextSettings(AnnotationTextSettings settings);
+    bool restoreMeasurements(const MeasurementState& state);
     void setDryMass(const QString& streamId, std::optional<double> value);
     void setDryMassStdDev(const QString& streamId, std::optional<double> value);
     void setGradePercent(const QString& streamId, std::optional<double> value);

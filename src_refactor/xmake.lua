@@ -9,7 +9,7 @@ local layers = {
     {"topology"},
     {"model", "core", "topology"},
     {"process", "core", "model", "topology"},
-    {"history", "process"},
+    {"history", "process", "model"},
     {"flowio", "core", "process"},
     {"projectio", "core", "flowio", "process", "model"},
     {"contracts", "model"},
@@ -26,7 +26,7 @@ local layers = {
     {"export", "core", "document", "model"},
     {"preferences"},
     {"ui", "contracts", "core", "model"},
-    {"session", "adapters", "annotations", "clipboard", "controllers", "core", "document", "editor", "graphics", "history", "model", "persistence"},
+    {"session", "projectio", "calculation", "adapters", "annotations", "clipboard", "controllers", "core", "document", "editor", "graphics", "history", "model", "persistence"},
     {"app", "adapters", "annotations", "calculation", "clipboard", "controllers", "core", "document", "editor", "export", "graphics", "history", "preferences", "session", "templates", "ui"},
 }
 for _, parts in ipairs(layers) do

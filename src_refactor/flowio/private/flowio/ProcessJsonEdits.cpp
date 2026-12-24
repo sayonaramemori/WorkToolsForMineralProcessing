@@ -37,6 +37,21 @@ std::optional<UnitMovement> ProcessJson::unitMovement(
         const auto x = takeCoordinate(old, "x"), y = takeCoordinate(old, "y");
         const auto nx = takeCoordinate(next, "x"), ny = takeCoordinate(next, "y");
         if (!x || !y || !nx || !ny) return false;
+        const auto size = [](QJsonObject& object) {
+            MovementState::Dimensions value{object.take("width").toDouble(),
+                takeCoordinate(object, "ballMillDiameter"), takeCoordinate(object, "inputLength"), {}};
+            const auto lengths = object.take("terminalLengths").toObject();
+            for (auto it = lengths.begin(); it != lengths.end(); ++it)
+                value.lengths.insert(it.key(), it.value().toDouble());
+            return value;
+        };
+        if (old.value("width") != next.value("width")
+            || old.value("ballMillDiameter") != next.value("ballMillDiameter")
+            || old.value("inputLength") != next.value("inputLength")
+            || old.value("terminalLengths") != next.value("terminalLengths")) {
+            move.before.sizes.insert(id, size(old));
+            move.after.sizes.insert(id, size(next));
+        }
         move.before.positions.insert(id, {*x, *y});
         move.after.positions.insert(id, {*nx, *ny});
         return true;

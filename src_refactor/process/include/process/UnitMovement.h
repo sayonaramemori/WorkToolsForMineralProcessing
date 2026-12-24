@@ -13,6 +13,12 @@ struct MovementState {
         QString feedId, streamId;
         std::optional<double> x, y;
     };
+    struct Dimensions {
+        double width;
+        std::optional<double> diameter, input;
+        QHash<QString, double> lengths;
+    };
+    QHash<QString, Dimensions> sizes;
     QHash<QString, QPointF> positions;
     QHash<QString, double> mergeYs;
     QVector<FeedRoute> feedRoutes;

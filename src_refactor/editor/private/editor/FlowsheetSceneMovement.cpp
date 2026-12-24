@@ -166,6 +166,8 @@ bool FlowsheetScene::applyMovement(const MovementState& state) {
             feeds.insert(feed->id(), feed);
     }
     // Check every target before changing any live item.
+    for (auto it = state.sizes.cbegin(); it != state.sizes.cend(); ++it)
+        if (!units.contains(it.key())) return false;
     for (auto it = state.positions.cbegin(); it != state.positions.cend(); ++it)
         if (!units.contains(it.key())) return false;
     for (auto it = state.mergeYs.cbegin(); it != state.mergeYs.cend(); ++it)
@@ -180,6 +182,15 @@ bool FlowsheetScene::applyMovement(const MovementState& state) {
         // or routing partially restored geometry on each ItemPositionHasChanged.
         QScopedValueRollback moving(m_movingComponent, true);
         QScopedValueRollback applying(m_applyingMovement, true);
+        for (auto it = state.sizes.cbegin(); it != state.sizes.cend(); ++it) {
+            auto* unit = units.value(it.key());
+            unit->restoreDimensions(it->width, it->diameter, it->input);
+            for (auto* line : unit->products()) {
+                const auto key = line->streamId().section(':', 1);
+                const auto length = it->lengths.constFind(key);
+                line->setTerminalLength(length == it->lengths.cend() ? std::nullopt : std::optional(*length));
+            }
+        }
         for (auto it = state.positions.cbegin(); it != state.positions.cend(); ++it)
             units.value(it.key())->setPos(it.value());
         for (auto it = state.mergeYs.cbegin(); it != state.mergeYs.cend(); ++it)
@@ -196,7 +207,6 @@ bool FlowsheetScene::applyMovement(const MovementState& state) {
 
 void FlowsheetScene::moveConnectedPeers(FlotationUnitItem* movedUnit, const QPointF& delta) {
     if (m_movingComponent || delta.isNull()) return;
-    emit unitsMoving();
     // QGraphicsView moves every selected item during one drag gesture.  Move
     // only unselected peers ourselves and translate routes once per component
     // in this mouse event. A zero-delay timer can span several mouse events,

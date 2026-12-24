@@ -2,6 +2,7 @@
 
 #include "process/UnitMovement.h"
 #include "process/UnitRename.h"
+#include "document/MeasurementEdit.h"
 #include <QByteArray>
 
 namespace afs {
@@ -15,6 +16,10 @@ public:
     virtual bool restore(const QByteArray& snapshot, QString* error) = 0;
     virtual bool setUnitName(const QString& id, const QString& name) = 0;
     virtual bool applyMovement(const MovementState& state) = 0;
+    virtual std::optional<MeasurementEdit> measurementEdit(const QByteArray&, const QByteArray&) const {
+        return std::nullopt;
+    }
+    virtual bool applyMeasurements(const MeasurementState&) { return false; }
     virtual bool isUnitRename(const QByteArray& before, const QByteArray& after,
                               const UnitRename& change) const = 0;
     virtual std::optional<UnitMovement> unitMovement(

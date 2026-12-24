@@ -18,6 +18,7 @@ public:
     void setNameVisible(bool visible);
     static QString normalizedName(const QString& name);
     bool setDisplayName(QString name);
+    void restoreDimensions(double width, std::optional<double> diameter, std::optional<double> input);
     bool adjustWidth(double delta);
     bool adjustInputLength(double delta);
     [[nodiscard]] double symbolWidth() const {

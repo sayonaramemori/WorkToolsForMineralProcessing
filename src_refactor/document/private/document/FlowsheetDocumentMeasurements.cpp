@@ -12,6 +12,19 @@ const QHash<QString, StreamMeasurement>& FlowsheetDocument::measurements() const
     return currentScenario().measurements;
 }
 
+bool FlowsheetDocument::restoreMeasurements(const MeasurementState& state) {
+    auto& scenario = currentScenario();
+    if (scenario.id != state.scenarioId) return false;
+    for (auto it = state.rows.cbegin(); it != state.rows.cend(); ++it) {
+        if (it.value()) scenario.measurements.insert(it.key(), *it.value());
+        else scenario.measurements.remove(it.key());
+    }
+    invalidateCalculation();
+    emit projectChanged();
+    emit measurementChanged({});
+    return true;
+}
+
 void FlowsheetDocument::setDryMass(const QString& streamId, std::optional<double> value) {
     auto& item = currentScenario().measurements[streamId];
     if (item.dryMass == value) return;

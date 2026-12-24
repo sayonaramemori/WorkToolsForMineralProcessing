@@ -48,6 +48,16 @@ FlotationUnitItem::FlotationUnitItem(FlotationUnit unit) : m_unit(std::move(unit
     }
 }
 
+void FlotationUnitItem::restoreDimensions(double width, std::optional<double> diameter,
+                                          std::optional<double> input) {
+    prepareGeometryChange();
+    m_unit.width = width;
+    if (diameter) m_unit.ballMillDiameter = *diameter;
+    m_unit.inputLength = input;
+    m_inputLine->updateGeometry();
+    update();
+}
+
 bool FlotationUnitItem::adjustWidth(double delta) {
     const bool ballMill = m_unit.kind == UnitKind::BallMill;
     const double newWidth = std::clamp(symbolWidth() + delta,

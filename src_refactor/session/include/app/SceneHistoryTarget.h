@@ -15,6 +15,8 @@ public:
     bool restore(const QByteArray& snapshot, QString* error) override;
     bool setUnitName(const QString& id, const QString& name) override;
     bool applyMovement(const MovementState& state) override;
+    std::optional<MeasurementEdit> measurementEdit(const QByteArray& before, const QByteArray& after) const override;
+    bool applyMeasurements(const MeasurementState& state) override;
     bool isUnitRename(const QByteArray& before, const QByteArray& after,
                       const UnitRename& change) const override;
     std::optional<UnitMovement> unitMovement(

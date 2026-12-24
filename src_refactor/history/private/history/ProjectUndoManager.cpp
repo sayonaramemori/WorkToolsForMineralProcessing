@@ -46,6 +46,7 @@ void ProjectUndoManager::initialize() {
     m_timer->stop();
     const bool wasPending = std::exchange(m_pending, false);
     m_unitsMoved = false;
+    m_measurementsChanged = false;
     m_rename.reset();
     m_stack->clear();
     m_currentSnapshot = m_target.capture();
@@ -97,6 +98,7 @@ void ProjectUndoManager::commitPending() {
     m_timer->stop();
     if (m_restoring || m_currentSnapshot.isEmpty()) return;
     const bool wasPending = std::exchange(m_pending, false);
+    const bool measured = std::exchange(m_measurementsChanged, false);
     const bool moved = std::exchange(m_unitsMoved, false);
     const auto rename = std::exchange(m_rename, std::nullopt);
     const QByteArray next = m_target.capture();
@@ -109,7 +111,18 @@ void ProjectUndoManager::commitPending() {
         ? QStringLiteral("编辑项目") : m_pendingDescription;
     // A movement signal is only a hint. Mixed edits require a full snapshot.
     auto movement = moved ? m_target.unitMovement(m_currentSnapshot, next) : std::nullopt;
-    if (movement) {
+    auto measurements = measured ? m_target.measurementEdit(m_currentSnapshot, next) : std::nullopt;
+    if (measurements) {
+        m_stack->push(new AppliedCommand<MeasurementState>(description,
+            std::move(measurements->before), std::move(measurements->after),
+            [this](const MeasurementState& state) {
+                m_restoring = true;
+                const bool ok = m_target.applyMeasurements(state);
+                if (ok) m_currentSnapshot = m_target.capture();
+                m_restoring = false;
+                if (!ok) emit restoreFailed(tr("实测数据所属方案已变更"));
+            }));
+    } else if (movement) {
         m_stack->push(new AppliedCommand<MovementState>(description,
             std::move(movement->before), std::move(movement->after),
             [this](const MovementState& state) { replayMovement(state); }));

@@ -1,5 +1,6 @@
 #include "projectio/ProjectJsonReadSupport.h"
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QSet>
 
 namespace afs::project_serialization::json_read {
@@ -162,3 +163,45 @@ bool readScenarios(const QJsonObject& root, ProjectData& data, QString* error, L
 }
 
 } // namespace afs::project_serialization::json_read
+
+namespace afs {
+std::optional<MeasurementEdit> ProjectCodec::measurementEdit(
+    const QByteArray& before, const QByteArray& after) {
+    auto a = QJsonDocument::fromJson(before).object();
+    auto b = QJsonDocument::fromJson(after).object();
+    const auto index = a.value("currentScenario").toInt(-1);
+    auto left = a.take("scenarios").toArray();
+    auto right = b.take("scenarios").toArray();
+    if (a != b || left.size() != right.size() || index < 0 || index >= left.size())
+        return std::nullopt;
+    auto old = left.takeAt(index).toObject();
+    auto next = right.takeAt(index).toObject();
+    if (left != right) return std::nullopt;
+    MeasurementEdit edit;
+    edit.before.scenarioId = edit.after.scenarioId = old.value("id").toString();
+    edit.before.calculated = old.take("calculated").toBool();
+    edit.after.calculated = next.take("calculated").toBool();
+    const auto rows = [](QJsonObject& scenario) {
+        QHash<QString, QJsonObject> result;
+        for (const auto& row : scenario.take("measurements").toArray()) {
+            const auto object = row.toObject();
+            result.insert(object.value("streamId").toString(), object);
+        }
+        return result;
+    };
+    const auto previous = rows(old), current = rows(next);
+    if (old != next || previous == current) return std::nullopt;
+    QSet<QString> ids(previous.keyBegin(), previous.keyEnd());
+    for (auto it = current.cbegin(); it != current.cend(); ++it) ids.insert(it.key());
+    for (const auto& id : ids) {
+        if (previous.value(id) == current.value(id)) continue;
+        const auto append = [&](MeasurementState& state, const QJsonObject& object) {
+            auto& row = state.rows[id];
+            return object.isEmpty() || project_serialization::json_read::readMeasurement(object, row.emplace());
+        };
+        if (!append(edit.before, previous.value(id)) || !append(edit.after, current.value(id)))
+            return std::nullopt;
+    }
+    return edit;
+}
+}

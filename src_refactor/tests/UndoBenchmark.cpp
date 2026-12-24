@@ -83,7 +83,8 @@ int main(int argc, char** argv) {
     const bool fixture = workload == "fixture" || workload == "move-fixture";
     const bool move = workload == "move" || workload == "move-calculated" || workload == "move-fixture";
     const bool calculated = fixture || workload == "calculated" || workload == "move-calculated";
-    CHECK(workload == "mixed" || workload == "rename" || calculated || move);
+    CHECK(workload == "mixed" || workload == "rename" || calculated || move
+          || workload == "resize" || workload == "measure");
     QTemporaryDir dir;
     CHECK(dir.isValid());
     ProjectSession session;
@@ -137,7 +138,8 @@ int main(int argc, char** argv) {
     // queued previews, validation serialization and hashing from timings.
     for (int i = 0; i < depth; ++i) {
         auto& step = steps[i];
-        const int operation = workload == "mixed" ? i % 4 : (move ? 0 : 2);
+        const int operation = workload == "mixed" ? i % 4 : move ? 0
+            : workload == "resize" ? 1 : workload == "measure" ? 3 : 2;
         step.operation = QStringList{"move", "resize", "rename", "measure"}.at(operation);
         step.edit = milliseconds([&] {
             switch (operation) {

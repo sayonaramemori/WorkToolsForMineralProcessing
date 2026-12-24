@@ -330,8 +330,57 @@ static void localEditsWithResults() {
     }
 }
 
+static void sizeAndMeasurementHistory() {
+    ProjectSession session;
+    session.project.create();
+    auto& doc = session.document;
+    auto& scene = session.scene;
+    auto& history = session.project.history();
+    CHECK(session.canvas.addEquipment("ball-mill", {100, 500}));
+    auto* a = findUnit(session, "1");
+    auto* b = findUnit(session, "2");
+    CHECK(scene.connectProduct(a->products().last(), b->inputLine()));
+    for (auto id : {"1:left", "2:right"}) {
+        doc.setDryMass(id, 10);
+        doc.setGradePercent(id, 2);
+    }
+    doc.setCalculationResult(session.calculations.calculate());
+    CHECK(doc.addScenario("副本", true) == 1 && doc.setCurrentScenario(1));
+    history.initialize();
+    QSignalSpy replaced(&scene, &FlowsheetScene::designAboutToBeReplaced);
+    const auto snapshot = [&] { return ProjectSerializer::serialize(scene, doc); };
+    const auto initial = snapshot();
+    CHECK(a->adjustWidth(20) && b->adjustWidth(12) && a->adjustInputLength(12));
+    CHECK(a->products().first()->adjustTerminalLength(8));
+    history.commitPending();
+    const auto resized = snapshot();
+    doc.setDryMass("2:right", 13);
+    doc.setGradePercent("1:left", 4);
+    doc.setDryMassStdDev("1:left", 1);
+    doc.setGradeStdDev("1:left", "component-1", 0.5);
+    doc.setDryMassSharePercent("1:feed", 20);
+    const auto changed = snapshot();
+    history.undo();
+    CHECK(replaced.isEmpty() && snapshot() == resized);
+    CHECK(doc.calculationResult() && qFuzzyCompare(doc.calculationResult()->values.value("1:feed").dryMass, 20.0));
+    history.undo();
+    CHECK(replaced.isEmpty() && history.isClean() && snapshot() == initial);
+    history.redo();
+    CHECK(snapshot() == resized);
+    history.redo();
+    CHECK(replaced.isEmpty() && snapshot() == changed && !doc.calculationResult());
+    CHECK(doc.scenarios().first().calculationResult && doc.currentScenarioIndex() == 1);
+    CHECK(session.canvas.addEquipment("flotation", {1200, 0}));
+    history.undo();
+    CHECK(replaced.count() == 1 && snapshot() == changed);
+    history.undo();
+    history.undo();
+    CHECK(replaced.count() == 1 && history.isClean() && snapshot() == initial);
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
+    sizeAndMeasurementHistory();
     renameHistory();
     localEditsWithResults();
     movementHistory();

@@ -74,7 +74,6 @@ signals:
     void designAboutToBeReplaced();
     void unitsAboutToBeRemoved();
     void topologyChanged();
-    void unitsMoving();
     void geometryChanged();
 
 protected:
