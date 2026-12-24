@@ -22,11 +22,18 @@
 - [x] [09 提取画布编辑及其他用例控制器](#task-09)
 - [x] [10 按业务职责整理服务目录](#task-10)
 
-### 第三阶段 · 按业务需求和性能测量结果推进
+### 第三阶段 · 现有功能分层与独立交付
 
-- [ ] [11 支持可配置端口及多出口约束](#task-11)
 - [x] [12 分离可编辑流程、画布布局与项目恢复](#task-12)
-- [ ] [13 为高频局部操作引入增量撤销](#task-13)
+- [x] [完整项目编解码脱离画布](#task-12)
+- [x] [历史栈通过接口回放](#task-08)
+- [x] [方案管理和导出规则脱离主窗口](#task-09)
+- [x] [独立目录构建与验证](docs/RefactorArchitecture.md#固定回归数据与样例启动)　`39c3eab` 通过 23 层检查和 27 组测试
+
+### 后续专项
+
+- [ ] [11 支持可配置端口及多出口约束](#task-11)　新增业务能力，待确认端口需求
+- [ ] [13 为高频局部操作引入增量撤销](#task-13)　性能专项暂缓，保留已完成的改名和移动命令
 
 ## 基线与回退
 
@@ -128,6 +135,8 @@
 
 **新版验收**　`f91d912` 提取 [ProjectSession](src_refactor/session/include/app/ProjectSession.h) 和 [ProjectController](src_refactor/session/include/app/ProjectController.h)。双会话隔离、连续打开、导入失败后继续撤销、恢复已计算方案和带延时任务销毁窗口均通过测试。Linux 下通过 21 层直接引用检查、独立验证及 17 组临时兼容测试。验证条件见[抽象手册](docs/RefactorArchitecture.md#项目会话与保存协议)。
 
+**历史层解耦**　`45c5fc5` 用 [HistoryTarget](src_refactor/history/include/history/HistoryTarget.h) 替换具体场景、编辑器与文档依赖。[内存目标测试](src_refactor/tests/HistoryTargetTest.cpp) 在无 QtWidgets 的进程内验证局部回放、快照恢复、保存点及撤销后分叉。全部 26 组验证通过。
+
 <a id="task-09"></a>
 ### 09 画布与其他用例控制器
 
@@ -137,7 +146,9 @@
 
 **验收**　设备创建和编辑可脱离主窗口测试。画布与表格双向选择无递归刷新，快捷键、复制粘贴及撤销行为保持一致。
 
-**新版验收**　`3ed8218`、`c5ed8db`。画布编辑与选择同步由 [CanvasController](src_refactor/session/include/app/CanvasController.h) 处理，剪贴板和模板插入由 [CanvasClipboard](src_refactor/session/include/app/CanvasClipboard.h) 处理。[独立测试](src_refactor/tests/CanvasControllerTest.cpp)覆盖设备创建和属性编辑、双向选择防递归、失败删除、批量分配 ID、粘贴和撤销。17 组临时兼容测试全部通过，包含画布快捷键、表格筛选、药剂和模板交互。方案管理与导出协调仍在窗口，后续按各自依赖单独评估。
+**新版验收**　`3ed8218`、`c5ed8db`。画布编辑与选择同步由 [CanvasController](src_refactor/session/include/app/CanvasController.h) 处理，剪贴板和模板插入由 [CanvasClipboard](src_refactor/session/include/app/CanvasClipboard.h) 处理。[独立测试](src_refactor/tests/CanvasControllerTest.cpp)覆盖设备创建和属性编辑、双向选择防递归、失败删除、批量分配 ID、粘贴和撤销。17 组临时兼容测试全部通过，包含画布快捷键、表格筛选、药剂和模板交互。
+
+**方案与导出**　`39c3eab` 将方案管理、对比数据准备交给 [ScenarioController](src_refactor/controllers/include/app/ScenarioController.h)。窗口从项目控制器取得流程快照，导出模块统一处理格式选择、画布背景恢复和 Excel 物流顺序。新增[方案测试](src_refactor/tests/ScenarioControllerTest.cpp)，补充导出失败和恢复流程顺序检查。工作区 27 组测试及四份项目启动验证均通过。
 
 <a id="task-10"></a>
 ### 10 服务目录
@@ -169,6 +180,8 @@
 **验收**　可在不创建图形场景的条件下读取并校验连接。相同项目的计算快照与原流程一致，非法连接不会破坏当前项目，画布重建保留手动路线。
 
 **新版验收**　`7ff8414`。[ProcessGraph](src_refactor/process/include/process/ProcessGraph.h) 与 [ProcessJson](src_refactor/flowio/include/flowio/ProcessJson.h) 可在 QtCore 下读取和校验连接。四份样例与原版快照一致，非法引用不会覆盖当前项目，手动路线及尺寸往返检查通过。后续的连接命令迁移记录见 09。
+
+**项目编解码**　`c58f089` 增加独立 [projectio](src_refactor/projectio/include/projectio/ProjectCodec.h) 层。完整项目编解码测试只链接 QtCore，覆盖 v23 升级、v24 往返、计算标记、颜色及解析失败后输出不变。桌面恢复保留临时场景和已计算方案重算。全部 25 组验证通过。
 
 <a id="task-13"></a>
 ### 13 高频操作的撤销成本

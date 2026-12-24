@@ -1,0 +1,32 @@
+# AutoFlotationSheetRefactor
+
+本目录是可以单独复制和构建的 Qt 6 项目，包含应用、分层检查、自动化测试和固定项目样例。构建需要支持 C++20 的编译器、xmake、Python 3 和 Qt 6 SDK，含 Widgets、Svg 和 Test 模块。
+
+## 构建与运行
+
+在本目录运行命令。显式指定 `-P .` 可避免误用父目录的 xmake 项目。
+
+```bash
+xmake f -P . -m debug
+xmake build -P . AutoFlotationSheetRefactor
+xmake run -P . AutoFlotationSheetRefactor
+```
+
+Qt SDK 未被自动发现时，在配置命令中追加 `--qt=/path/to/qt`。新版单独存放偏好和模板。验证旧项目时建议使用项目副本，v23 项目另存为 v24。
+
+## 验证
+
+```bash
+python3 check_layers.py
+python3 validate.py
+```
+
+验证脚本执行分层检查、编译、专项测试、回归测试和启动检查。传入额外文件路径可追加项目启动检查。已有固定样例列在 [projects.qrc](tests/fixtures/projects.qrc)。
+
+## 开发入口
+
+- [xmake.lua](xmake.lua) 中的 `layers` 按依赖顺序声明模块。跨目录只能使用已声明依赖的公开头文件。
+- [ProjectSession](session/include/app/ProjectSession.h) 负责对象装配及生命周期。[ProjectController](session/include/app/ProjectController.h) 协调项目存取和状态通知。
+- [ProjectCodec](projectio/include/projectio/ProjectCodec.h) 在 QtCore 下读写完整项目。[ProcessJson](flowio/include/flowio/ProcessJson.h) 单独处理流程和布局。
+- [HistoryTarget](history/include/history/HistoryTarget.h) 定义历史回放接口，具体画布适配器由会话层提供。
+- [ScenarioController](controllers/include/app/ScenarioController.h) 管理方案操作。[SceneExport](export/include/export/SceneExport.h) 与 [ExcelDataExporter](export/include/export/ExcelDataExporter.h) 提供导出入口。

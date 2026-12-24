@@ -13,7 +13,7 @@
 | core | 设备、化学式、标注值和结果指标定义 | 不保存场景指针 |
 | topology | TopologyGraph、校验和 OpenCircuitCalculator | 不读文档或 Widgets |
 | model | 方案、测量、物流描述和快照值 | 不持有可编辑文档 |
-| contracts | 表格会话和面板显示值 | 不构造控制器 |
+| contracts | 表格会话、方案对比和面板显示值 | 不构造控制器 |
 | document | FlowsheetDocument 管理方案、测量、共享设置和计算结果 | 不操作图元 |
 | graphics | 图元、几何、符号和画布宿主端口 | 不引用具体编辑器 |
 | editor | FlowsheetScene 将交互转成命令，更新图元、移动、选择及布线 | 不决定业务连接规则或调用求解器 |
@@ -22,14 +22,15 @@
 | adapters | CanvasTopologyBuilder 提取流程设计或定位索引 | 不写入测量，不重复实现连接规则 |
 | annotations | 标注锚点、格式和交互 | 不改拓扑 |
 | calculation | 输入装配、多组分计算、诊断 | 不读取场景 |
-| persistence | 项目格式、校验、恢复与版本兼容 | 不弹窗 |
+| projectio | ProjectCodec 读写完整项目值、迁移旧版本并校验内容 | 不依赖活动文档、场景或 QtGui |
+| persistence | 文件存取、从画布和文档提取项目、恢复图元及已计算方案 | 不解释项目 JSON 字段，不弹窗 |
 | history | 撤销、重做、保存点 | 不定义项目格式 |
 | clipboard | 流程组的值快照、复制粘贴与药剂剪贴板 | 不读写模板库或项目文件 |
 | templates | FlowTemplateStore 管理模板文件，复用流程组快照和项目编解码 | 不持有活动窗口和项目会话 |
 | export | 图像、SVG、Excel | 不改变项目 |
 | preferences | 主题、最近项目 | 不写项目格式 |
 | ui | 控件、表格、对话框、预览 | 不读取活动文档或访问项目服务 |
-| controllers | 处理表格命令、计算预览 | 不依赖窗口或停靠面板 |
+| controllers | 处理表格命令、方案和计算预览 | 不依赖窗口或停靠面板 |
 | session | ProjectSession 管理项目对象，ProjectController 协调存取与恢复，CanvasController 和 CanvasClipboard 处理画布用例 | 不持有窗口、不弹窗、不写用户偏好 |
 | app | 唯一的窗口装配和应用入口 | 不实现求解公式 |
 
@@ -41,8 +42,9 @@
 |---|---|---|
 | 计算 | [calculation/FlowsheetCalculationService.h](../src_refactor/calculation/include/calculation/FlowsheetCalculationService.h)、[calculation/CalculationDiagnostics.h](../src_refactor/calculation/include/calculation/CalculationDiagnostics.h) | 输入装配留在 calculation/private，只有计算白盒测试显式加入该路径 |
 | 流程文件 | [flowio/ProjectFormat.h](../src_refactor/flowio/include/flowio/ProjectFormat.h)、[flowio/ProcessJson.h](../src_refactor/flowio/include/flowio/ProcessJson.h) | 在 QtCore 下读取格式版本、流程与布局 |
-| 整体项目 | [persistence/ProjectSerializer.h](../src_refactor/persistence/include/persistence/ProjectSerializer.h) | JSON 读写、临时数据结构和项目升级细节留在 persistence/private |
-| 撤销历史 | [history/ProjectUndoManager.h](../src_refactor/history/include/history/ProjectUndoManager.h) | 通过 persistence 创建和恢复项目快照 |
+| 项目编解码 | [projectio/ProjectCodec.h](../src_refactor/projectio/include/projectio/ProjectCodec.h) | 无界面读写完整的 v24 项目并支持 v23 导入 |
+| 桌面项目存取 | [persistence/ProjectSerializer.h](../src_refactor/persistence/include/persistence/ProjectSerializer.h) | 桥接项目值、画布和文档，负责文件读写 |
+| 撤销历史 | [history/ProjectUndoManager.h](../src_refactor/history/include/history/ProjectUndoManager.h) | 通过 [HistoryTarget](../src_refactor/history/include/history/HistoryTarget.h) 读写状态及回放局部命令 |
 | 剪贴板 | [clipboard/FlowGroupClipboard.h](../src_refactor/clipboard/include/clipboard/FlowGroupClipboard.h)、[clipboard/ReagentClipboard.h](../src_refactor/clipboard/include/clipboard/ReagentClipboard.h) | 通过 [FlowGroupSnapshotOperations](../src_refactor/clipboard/include/clipboard/FlowGroupSnapshotOperations.h) 捕获或粘贴值快照 |
 | 模板库 | [templates/FlowTemplateStore.h](../src_refactor/templates/include/templates/FlowTemplateStore.h) | 依赖 clipboard 的快照接口和 persistence 的项目编码。普通复制粘贴无需加载模板库 |
 | 导出 | [export/ExcelDataExporter.h](../src_refactor/export/include/export/ExcelDataExporter.h)、[export/RasterExporter.h](../src_refactor/export/include/export/RasterExporter.h)、[export/SvgExporter.h](../src_refactor/export/include/export/SvgExporter.h) | 工作表构造与工作簿写入保留在 export/private |
@@ -58,12 +60,18 @@
 
 | 编译权限 | 层 |
 |---|---|
-| QtCore | core、model、process、flowio、topology、contracts、document、calculation、controllers |
-| QtGui | 颜色转换、符号绘制、路径等表现细节 |
+| QtCore | core、model、process、flowio、projectio、topology、contracts、document、calculation、controllers |
+| QtGui | history 的 QUndoStack、颜色转换、符号绘制、路径等表现细节 |
 | QtWidgets | ui、graphics、editor、annotations、session、templates、app 及依赖场景的适配器 |
 | QtSvg | 导出实现和最终链接 |
 
-目标是让项目编解码仅依赖 QtCore。现阶段 persistence 还调用编辑器恢复场景，history 使用场景快照，clipboard 有图元引用，不能视为纯领域库。迁移顺序为先提取纯数据编解码，再替换场景恢复和历史快照。不要给这些过渡模块增加新业务规则。
+### 项目值、桌面恢复与历史回放
+
+- `ProjectCodec::decode(bytes, data, &error)` 在临时值中校验完整项目。失败时，调用方已有的 [ProjectData](../src_refactor/projectio/include/projectio/ProjectData.h) 和可选计算快照保持不变。读取上限为 64 MiB。v23 的共享文字迁移到各方案，`encode(data)` 统一生成 v24。
+- `calculatedScenarioIds` 是存档中的已计算标记。编解码层不运行求解器，也不保存数值结果。直接编辑项目值时应同步维护标记。桌面端从各方案的结果提取标记，在恢复时复用校验得到的计算快照，按标记重算并恢复当前方案。
+- 颜色写成 `#aarrggbb`，空串表示继承主题，透明黑保留为有效颜色。QtCore 读取支持六位和八位十六进制。桌面适配器注入旧颜色名解析函数，保持旧项目兼容。
+- 历史层只依赖 process 中的值对象和 Qt 撤销栈。项目控制器先构造 [SceneHistoryTarget](../src_refactor/session/include/app/SceneHistoryTarget.h)，再注入 `ProjectUndoManager`，并把场景移动信号接到 `noteMovement()`。适配器负责捕获、完整恢复、局部回放及差异识别。历史栈不解释字节格式，也不持有图元或文档引用。替换目标时要保证其寿命覆盖历史栈。
+- [编解码测试](../src_refactor/tests/ProjectCodecTest.cpp)与[内存历史测试](../src_refactor/tests/HistoryTargetTest.cpp)分别验证纯数据往返和脱离画布的混合回放。包含图元的 clipboard、editor 与 persistence 仍属于桌面适配器。
 
 ## 接口和调用顺序
 
@@ -80,7 +88,7 @@
 
 - 装配完显示信号后调用 create(center) 或 open(path, error)。同一窗口切换项目时复用会话内的对象，成功后重建历史基线。禁止跨项目保留图元地址。不同会话分别维护路径、场景、计算状态和历史。
 - 打开文件前由窗口确认是否保存。解析、流程校验和临时场景构建完成后，场景发出 designAboutToBeReplaced，标注管理器才可释放旧图元。失败时保留原路径、文档、场景和历史。最近项目和视口只在成功后更新。
-- 普通拓扑编辑使已有计算失效。加载和历史恢复期间保留按存档重算的方案。控制器更新表格和计算快照后发出 streamsChanged，界面再刷新名称和选择。只修改设备名称可调用 refreshStreams()，无需发出拓扑变更。
+- 普通拓扑编辑使已有计算失效。加载和历史恢复期间保留按存档重算的方案。控制器更新表格和计算快照后发出 streamsChanged，界面再刷新名称和选择。只修改设备名称时会话内部刷新标签，无需发出拓扑变更。
 - 标题订阅 stateChanged 并读取 isDirty()。未命名、有待提交编辑或撤销栈偏离保存点，任一条件成立即显示星号。延时合并期间可立即撤销。合并后快照相同则不增加历史记录。关闭、新建和切换前调用 needsSavePrompt()，先提交待处理编辑，再判断是否提示。只有明确放弃或成功保存才可继续。
 - save(path, error) 写入成功后更新路径和保存点。撤销、重做调用 history() 返回的管理器，不直接驱动底层 QUndoStack。设备改名和移动优先使用局部命令，其余编辑沿用完整快照。详见[增量撤销协议](#增量撤销协议)。
 
@@ -107,9 +115,9 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 
 ## 固定回归数据与样例启动
 
-从 `46372d1` 起，[独立验证脚本](../src_refactor/validate.py) 从 [xmake.lua](../src_refactor/xmake.lua) 发现测试目标。默认运行 7 个专项测试和 [17 组回归测试](../src_refactor/tests/regression)，再检查空白启动和三份固定项目启动。原版的测试代码与数据保留作对照。独立版直接链接自己的模块，开发和运行测试都不需要读取 Git 历史、临时转发头或原版目录。
+从 `46372d1` 起，[独立验证脚本](../src_refactor/validate.py) 从 [xmake.lua](../src_refactor/xmake.lua) 发现测试目标。默认运行 10 个专项测试和 [17 组回归测试](../src_refactor/tests/regression)，再检查空白启动和三份固定项目启动。原版的测试代码与数据保留作对照。独立版直接链接自己的模块，开发和运行测试都不需要读取 Git 历史、临时转发头或原版目录。
 
-[资源清单](../src_refactor/tests/fixtures/projects.qrc) 同时供 Qt 资源编译和 Python 验证脚本读取。依赖特定项目内容的测试通过 `:/fixtures/` 加载嵌入的只读样例。流程图和设备往返测试读取清单中的同一批文件。
+[资源清单](../src_refactor/tests/fixtures/projects.qrc) 同时供 Qt 资源编译和 Python 验证脚本读取。依赖特定项目内容的测试通过 `:/fixtures/` 加载嵌入的只读样例。项目编解码、流程图和设备往返测试读取清单中的同一批文件。
 
 | 固定项目 | 来源 | 需要保持的行为 |
 |---|---|---|
@@ -121,7 +129,9 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 
 新增回归组时在 `tests/regression/<名称>_test/` 放入一个入口和相关检查，用 `regression("名称_test", 依赖列表, 选项)` 注册。只有需要项目资源的组开启 `fixtures=true`。白盒测试按需通过 `internal` 指定模块，避免将私有头暴露给应用。设备命令的无界面检查由 `headless_test` 负责，计算断言集中在 `calculation_service_test`。
 
-在 Linux x86_64 和 Qt 6.11.1 下，仅复制 src_refactor 到无 Git 历史的空目录，排除 build 和 .xmake，重新配置并执行无参数验证。22 层引用检查、24 个测试、空白启动和三份固定项目启动均通过。仓库工作区追加当前日常样例的启动检查也通过。原版验证入口仍采用原版样例和断言。
+独立交付时只复制 `src_refactor`，排除 `build` 和 `.xmake`，在空目录中重新配置并执行无参数验证。具体命令见[独立版说明](../src_refactor/README.md)。仓库工作区另加日常样例的启动检查。原版验证入口仍采用原版样例和断言。
+
+**独立验收**　`39c3eab` 在 Linux x86_64、Qt 6.11.1 下通过 23 层引用检查。空目录仅含独立版源码和配套文件，重新配置 Debug 构建后，27 组测试、空白启动及三份固定样例启动均通过。工作区另通过日常样例启动检查。动态链接检查确认项目编解码和方案控制器测试的 Qt 依赖均只有 QtCore，历史回放测试未链接 QtWidgets。
 
 ## 用配置新增设备
 
@@ -142,7 +152,7 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 
 [ProcessDesign](../src_refactor/process/include/process/ProcessGraph.h) 组合两份值数据。graph 保存设备、普通连接、产品合流和入料汇合。layout 按设备 ID 保存坐标、尺寸、直径及线长，按来源物流 ID 保存路线，按合流 ID 保存手动高度。改变布局不修改 graph。分支顺序影响布线，不能随意重排。
 
-- 无界面读取时，先解析项目 JSON，再调用 `ProcessJson::read(root, design, &error, &snapshot)`。成功时同时得到设计和快照。失败时保留原输出。这里只处理 v23 和 v24 的流程区段，项目方案、文字和样式仍由 persistence 处理。
+- 无界面读取时，先解析项目 JSON，再调用 `ProcessJson::read(root, design, &error, &snapshot)`。成功时同时得到设计和快照。失败时保留原输出。这里只处理 v23 和 v24 的流程区段，涉及方案、文字和样式时应使用 `ProjectCodec::decode`。
 - 修改连接时，向 ProcessCommandDispatcher 提交类型化命令。校验拒绝端口复用、悬空引用、重复节点和非法支路，但允许回路与尚未填完测量的流程。求解可行性由计算层判断。
 - 交互编辑时，FlowsheetScene 持有已提交的连接关系。读取 processGraph() 时合入当前设备属性。计算直接读取该图，保存经 CanvasTopologyBuilder::capture(scene) 追加布局，再由 ProcessJson::write(design, root) 更新四个流程数组。调用者负责其余项目字段和版本。
 - 恢复时先在 QtCore 层校验，再把图元建在临时场景。全部连接恢复成功后才转移到当前场景，避免清空活动项目后再发现错误。已计算方案直接复用解析时的快照。用户拖拽时的自动连线判断不应重新决定已存档的连接类型。
@@ -203,7 +213,13 @@ prepare 在副本上编辑并校验，失败返回空值和错误信息。界面
 | 复制粘贴 | copySelection 识别流程组、文字或单个药剂，kind 决定快捷键粘贴路径。药剂菜单可单独调用 copyReagent 和 pasteReagent。目标物流在写入前重新校验。 |
 | 插入模板 | captureTemplate 和 insertTemplate 使用值快照，独立于快捷键剪贴板。模板名称、存储和视口偏移仍由窗口协调。 |
 
-一批粘贴只读取一次场景占用的设备、产品合流和入料汇合 ID，按递增顺序分配空闲数字。流程组、模板和药剂粘贴在写入前后提交历史，整批一步撤销。剪贴板属于会话，同窗口切换文件沿用复制值，不跨窗口共享。方案管理和导出仍由 app 协调。
+一批粘贴只读取一次场景占用的设备、产品合流和入料汇合 ID，按递增顺序分配空闲数字。流程组、模板和药剂粘贴在写入前后提交历史，整批一步撤销。剪贴板属于会话，同窗口切换文件沿用复制值，不跨窗口共享。
+
+### 方案管理与导出
+
+- [ScenarioController](../src_refactor/controllers/include/app/ScenarioController.h) 处理切换、添加并选中、复制、重命名、删除和对比。文档持有数据及最后一个方案的删除保护。列表与对比对话框读取 [ScenarioState](../src_refactor/contracts/include/contracts/ScenarioState.h) 中的值，避免持有活动文档。没有终端产品时对比返回空值。
+- 方案对比、诊断和 Excel 导出统一向 `ProjectController::snapshot()` 请求流程快照。`ExcelDataExporter::namedStreams` 集中处理有名称的物流。默认按项目配置排序，恢复流程顺序使用 `Order::Flow`。窗口只在对话框确认后提交顺序。
+- [SceneExport](../src_refactor/export/include/export/SceneExport.h) 根据路径与筛选项解析输出格式，显式扩展名优先。写入期间临时使用白色背景，成功与失败均恢复原背景。窗口负责选择文件、选择倍率、临时切换主题和呈现结果。
 
 `c5ed8db` 在 Linux 和 Qt 6.11.1 下通过 21 层共 229 个文件的直接引用检查、独立验证和四份项目的启动检查。[画布测试](../src_refactor/tests/CanvasControllerTest.cpp)仅链接 session 及其依赖，模拟表格回发定位请求，验证同步期间不会重入。另按首轮记录重新编译并运行 17 组兼容测试，全部通过。
 
