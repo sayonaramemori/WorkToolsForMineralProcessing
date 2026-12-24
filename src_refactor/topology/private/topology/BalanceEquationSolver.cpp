@@ -42,21 +42,19 @@ LinearSystemSolution solveScalarSystem(
         if (contributesBalance) matrix.append(std::move(row));
         if (graph.nodeKind(nodeId) == NodeKind::Flotation) {
             const auto* node = graph.flotationNode(nodeId);
-            if (node && node->leftSplitPercent) {
-                const auto feedIds = graph.streamsTo(nodeId, PortKind::Feed);
-                const auto leftIds = graph.streamsFrom(nodeId, PortKind::LeftProduct);
-                const auto rightIds = graph.streamsFrom(nodeId, PortKind::RightProduct);
-                if (!feedIds.isEmpty() && !leftIds.isEmpty() && !rightIds.isEmpty()) {
-                    auto leftRow = equation();
-                    leftRow[columns[leftIds.front()]] = 1.0;
-                    leftRow[columns[feedIds.front()]] = -*node->leftSplitPercent / 100.0;
-                    matrix.append(std::move(leftRow));
-                    auto rightRow = equation();
-                    rightRow[columns[rightIds.front()]] = 1.0;
-                    rightRow[columns[feedIds.front()]] =
-                        -(100.0 - *node->leftSplitPercent) / 100.0;
-                    matrix.append(std::move(rightRow));
-                }
+            if (!node) continue;
+            auto ratios = node->splitPercents;
+            if (node->leftSplitPercent)
+                ratios = {*node->leftSplitPercent, 100.0 - *node->leftSplitPercent};
+            if (ratios.isEmpty()) continue;
+            const auto feeds = graph.streamsTo(nodeId, PortKind::Feed);
+            const auto products = graph.flotationProductStreams(nodeId);
+            if (feeds.size() != 1 || products.size() != ratios.size()) continue;
+            for (int i = 0; i < ratios.size(); ++i) {
+                auto split = equation();
+                split[columns[products[i]]] = 1.0;
+                split[columns[feeds.first()]] -= ratios[i] / 100.0;
+                matrix.append(std::move(split));
             }
         }
     }

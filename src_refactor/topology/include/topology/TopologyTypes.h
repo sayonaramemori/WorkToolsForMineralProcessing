@@ -14,8 +14,13 @@ enum class NodeKind { Flotation, Merge, StoragePool };
 enum class MergeRole { ProductMerge, FeedJunction };
 enum class ProductRole { Concentrate, Tailing, Middling, Unknown };
 enum class PortKind {
-    Feed, LeftProduct, MiddleProduct, RightProduct, MergeInput, MergeOutput, PoolOutput
+    Feed, LeftProduct, MiddleProduct, RightProduct, MergeInput, MergeOutput, PoolOutput,
+    ConfiguredFirst, ConfiguredLast = ConfiguredFirst + 7
 };
+
+inline PortKind configuredPort(int index) {
+    return PortKind(int(PortKind::ConfiguredFirst) + index);
+}
 
 struct PortRef {
     NodeId nodeId;
@@ -29,6 +34,8 @@ struct FlotationNode {
     ProductRole rightRole{ProductRole::Unknown};
     std::optional<double> leftSplitPercent;
     bool hasMiddleProduct{false};
+    int configuredCount{0};
+    QVector<double> splitPercents;
 };
 
 [[nodiscard]] QVector<PortKind> flotationProductPorts(const FlotationNode& node);
@@ -123,6 +130,7 @@ struct FlotationPerformance {
     ProductMetrics left;
     ProductMetrics right;
     ProductMetrics middle;
+    QHash<PortKind, ProductMetrics> configured;
 
     [[nodiscard]] ProductMetrics forPort(PortKind port) const;
     void setForPort(PortKind port, ProductMetrics metrics);

@@ -149,6 +149,7 @@ int checkProjectRoundTrip(const QTemporaryDir& directory) {
         || !loadedNote.noteBold || loadedNote.noteBorderVisible
         || loadedNote.noteColor != QColor("#a04050")) return 28;
     const auto loadedReagent = loadedDocument.annotationRecord("reagent-1");
+    if (loadedReagent.ownerId != "10:left" || loadedAnnotation.ownerId != "10:left") return 36;
     if (loadedReagent.text != "捕收剂 A" || loadedReagent.dosage != "120"
         || loadedReagent.dosageUnit != "g/t" || !loadedReagent.manuallyPlaced
         || loadedReagent.manualOffset != QPointF(0, 36)) return 23;

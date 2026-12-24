@@ -5,6 +5,10 @@
 #include "graphics/items/FeedJunctionItem.h"
 #include "persistence/ProjectSerializer.h"
 #include <QApplication>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QUndoStack>
@@ -378,8 +382,98 @@ static void sizeAndMeasurementHistory() {
     CHECK(replaced.count() == 1 && history.isClean() && snapshot() == initial);
 }
 
+static void configuredProducts() {
+    QFile file("examples/four-way-split.json");
+    CHECK(file.open(QIODevice::ReadOnly));
+    const auto bytes = file.readAll();
+    ProjectSession session;
+    auto& canvas = session.canvas;
+    QString error;
+    for (const auto& substitute : {"0", "11", "-10", "null"}) {
+        auto invalid = bytes;
+        invalid.replace("\"percent\": 10", QByteArray("\"percent\": ") + substitute);
+        CHECK(!canvas.equipment().registerJson(invalid, error));
+    }
+    for (const auto& substitute : {"south", "feed", "output", "bad:id"}) {
+        auto invalid = bytes;
+        CHECK(!canvas.equipment().registerJson(invalid.replace("north", substitute), error));
+    }
+    auto config = QJsonDocument::fromJson(bytes).object();
+    config["outputs"] = 3;
+    CHECK(!canvas.equipment().registerJson(QJsonDocument(config).toJson(), error));
+    config["outputs"] = 4;
+    config["balanceModel"] = "separation";
+    CHECK(!canvas.equipment().registerJson(QJsonDocument(config).toJson(), error));
+    config["id"] = "four-screen";
+    QJsonArray ports;
+    for (const auto& item : config.value("ports").toArray()) {
+        auto port = item.toObject();
+        port.remove("percent");
+        ports.append(port);
+    }
+    config["ports"] = ports;
+    ProjectSession screen;
+    CHECK(screen.canvas.equipment().registerJson(QJsonDocument(config).toJson(), error));
+    CHECK(screen.canvas.addEquipment("four-screen", {}));
+    for (auto* line : findUnit(screen, "1")->products()) {
+        screen.document.setDryMass(line->streamId(), 10);
+        screen.document.setGradePercent(line->streamId(), 2);
+    }
+    const auto separation = screen.calculations.calculate();
+    CHECK(separation.complete && qAbs(separation.values.value("1:feed").dryMass - 40) < 1e-8);
+    CHECK(qAbs(separation.flotationPerformance.value("1")
+                   .forPort(topology::configuredPort(3)).massYieldPercent - 25) < 1e-8);
+    CHECK(canvas.equipment().registerJson(bytes, error));
+    CHECK(canvas.addEquipment("four-way-split", {}));
+    CHECK(canvas.addEquipment("ball-mill", {80, 500}));
+    auto* splitter = findUnit(session, "1");
+    auto* mill = findUnit(session, "2");
+    const auto outlets = splitter->products();
+    CHECK(outlets.size() == 4);
+    for (int i = 0; i < 4; ++i)
+        CHECK(qAbs(outlets[i]->sourceAnchorScenePosition().x() - splitter->scenePos().x()
+                   - (i * 160 - 240)) < 1e-8);
+    CHECK(outlets[2]->streamId() == "1:east");
+    outlets[1]->setTerminalLength(185);
+    CHECK(session.scene.connectProductDirect(outlets[2], mill->inputLine()));
+    auto& doc = session.document;
+    doc.setDryMass("1:feed", 100);
+    doc.setGradePercent("1:feed", 2);
+    const auto result = session.calculations.calculate();
+    CHECK(result.fullySolved && result.complete);
+    for (int i = 0; i < 4; ++i) {
+        const auto value = result.values.value(outlets[i]->streamId());
+        CHECK(qAbs(value.dryMass - 10 * (i + 1)) < 1e-8);
+        CHECK(qAbs(value.componentMass - 0.2 * (i + 1)) < 1e-8);
+    }
+    CHECK(qAbs(result.values.value("2:right").dryMass - 30) < 1e-8);
+    doc.setCalculationResult(result);
+    const auto saved = ProjectSerializer::serialize(session.scene, doc);
+    ProjectSession restored;
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    const auto path = dir.filePath("split.afs.json");
+    CHECK(session.project.save(path, &error));
+    CHECK(restored.project.open(path, &error));
+    CHECK(restored.document.calculationResult() && restored.document.calculationResult()->fullySolved);
+    CHECK(ProjectSerializer::serialize(restored.scene, restored.document) == saved);
+    auto invalid = saved;
+    invalid.replace("north", "south");
+    CHECK(!ProjectSerializer::deserialize(restored.scene, restored.document, invalid, &error));
+    CHECK(ProjectSerializer::serialize(restored.scene, restored.document) == saved);
+    splitter->setSelected(true);
+    mill->setSelected(true);
+    CHECK(session.clipboard.copySelection().units == 2);
+    CHECK(session.clipboard.pasteGroup().connections == 1);
+    const auto copy = findUnit(session, "3")->products();
+    CHECK(copy.size() == 4 && copy[2]->streamId() == "3:east");
+    CHECK(copy[2]->targetUnit() == findUnit(session, "4"));
+    CHECK(copy[1]->terminalLength() == 185);
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
+    configuredProducts();
     sizeAndMeasurementHistory();
     renameHistory();
     localEditsWithResults();

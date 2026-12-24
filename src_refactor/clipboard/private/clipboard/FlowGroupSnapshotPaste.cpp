@@ -25,7 +25,7 @@ PasteResult paste(const Snapshot& snapshot, const QPointF& offset,
         auto* unit = new FlotationUnitItem(clone); scene.addItem(unit); units.insert(source.id, unit);
         streamIds.insert(source.id + ":feed", clone.id + ":feed");
         for (auto* product : unit->products()) {
-            const auto oldStream = source.id + productSideSuffix(product->side());
+            const auto oldStream = source.id + productSideSuffix(product->side(), source.ports);
             // Feed and merge routes use this endpoint even when the product
             // is connected, so restore its length before rebuilding topology.
             if (snapshot.terminalLengths.contains(oldStream))

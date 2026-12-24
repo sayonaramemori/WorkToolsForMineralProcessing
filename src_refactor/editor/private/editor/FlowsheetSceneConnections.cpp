@@ -20,7 +20,7 @@ ProcessGraph FlowsheetScene::processGraph() const {
     for (auto* item : items()) {
         if (const auto* unit = dynamic_cast<FlotationUnitItem*>(item)) {
             const auto& u = unit->unit();
-            graph.units.append({u.id, u.kind, u.definitionId, u.displayName, u.poolLabel, u.leftSplitPercent});
+            graph.units.append({u.id, u.kind, u.definitionId, u.displayName, u.poolLabel, u.leftSplitPercent, u.ports});
         }
     }
     const auto byId = [](const auto& a, const auto& b) { return a.id < b.id; };

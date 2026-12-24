@@ -7,6 +7,7 @@ namespace {
 using namespace topology;
 
 QString productDisplayLabel(const ProcessUnit& unit, ProductSide side) {
+    if (!unit.ports.isEmpty()) return productSideLabel(side, unit.ports);
     if (unit.kind == UnitKind::BallMill) return QStringLiteral("磨矿");
     if (unit.kind == UnitKind::Thickener) return QStringLiteral("浓密出料");
     if (isStoragePool(unit.kind)) return QStringLiteral("池出料");
@@ -42,6 +43,7 @@ QString productDisplayLabel(const ProcessUnit& unit, ProductSide side) {
 }
 
 PortKind outletPort(UnitKind kind, ProductSide side) {
+    if (configuredIndex(side) >= 0) return configuredPort(configuredIndex(side));
     if (isNonSeparatingUnit(kind)) return PortKind::PoolOutput;
     if (side == ProductSide::Left) return PortKind::LeftProduct;
     if (side == ProductSide::Middle) return PortKind::MiddleProduct;
@@ -66,12 +68,17 @@ std::optional<FlowsheetSnapshot> ProcessGraph::snapshot(QString* error) const {
     for (const auto& u : units) {
         if (u.id.isEmpty() || u.id.contains(':') || devices.contains(u.id) || unitKindKey(u.kind).isEmpty())
             return fail("无效或重复设备：" + u.id);
+        if (!u.ports.isEmpty() && (!isCustomUnitId(u.definitionId) || !validOutputPorts(u.ports, u.kind)))
+            return fail("自定义出口无效：" + u.id);
         devices.insert(u.id, &u);
         if (isNonSeparatingUnit(u.kind)) {
             graph.addStoragePoolNode({u.id, isTerminalStoragePool(u.kind)});
         } else {
             FlotationNode node{u.id};
-            node.hasMiddleProduct = hasMiddleProduct(u.kind);
+            node.hasMiddleProduct = u.ports.isEmpty() && hasMiddleProduct(u.kind);
+            node.configuredCount = u.ports.size();
+            for (const auto& p : u.ports)
+                if (p.percent) node.splitPercents.append(*p.percent);
             if (u.kind == UnitKind::BinarySplitter) {
                 if (!(u.leftSplitPercent > 0 && u.leftSplitPercent < 100))
                     return fail("无效分流比例：" + u.id);
@@ -79,7 +86,7 @@ std::optional<FlowsheetSnapshot> ProcessGraph::snapshot(QString* error) const {
             }
             graph.addFlotationNode(node);
         }
-        for (auto side : u.outlets()) products.insert(u.id + productSideSuffix(side), u.id);
+        for (auto side : u.outlets()) products.insert(u.id + productSideSuffix(side, u.ports), u.id);
     }
     const auto occupy = [&](const QString& id) {
         if (!devices.contains(id) || occupied.contains(id)) return false;
@@ -161,7 +168,7 @@ std::optional<FlowsheetSnapshot> ProcessGraph::snapshot(QString* error) const {
             result.reportStreams.append({id, u.label() + " 主入料（无回流）", false, false, true, false, {u.id}});
         }
         for (auto side : u.outlets())
-            publish(u.id + productSideSuffix(side), {u.id, outletPort(u.kind, side)},
+            publish(u.id + productSideSuffix(side, u.ports), {u.id, outletPort(u.kind, side)},
                     QString("%1 - %2产品").arg(u.label(), productDisplayLabel(u, side)));
     }
     for (const auto& m : productMerges)

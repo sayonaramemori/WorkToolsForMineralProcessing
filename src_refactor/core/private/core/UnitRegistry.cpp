@@ -1,5 +1,8 @@
 #include "core/UnitRegistry.h"
 #include <QJsonDocument>
+#include <QJsonArray>
+#include <QSet>
+#include <cmath>
 #include <QJsonObject>
 #include <QRegularExpression>
 
@@ -62,12 +65,63 @@ FlotationUnit UnitDefinition::create(QString instanceId, QPointF position) const
         unit.definitionId = id;
         unit.displayName = name;
     }
+    unit.ports = ports;
     return unit;
 }
 
 bool isCustomUnitId(const QString& id) {
     static const QRegularExpression key(R"(^[a-z][a-z0-9-]{0,63}\z)");
     return key.match(id).hasMatch() && !unitKindFromKey(id);
+}
+
+bool validOutputPorts(const OutputPorts& ports, UnitKind kind) {
+    if (ports.size() < 2 || ports.size() > maxOutputPorts) return false;
+    if (ports.size() == 2 ? (kind != UnitKind::Screening && kind != UnitKind::Flotation)
+                          : (kind != UnitKind::ThreeProductScreening && kind != UnitKind::ThreeProductFlotation))
+        return false;
+    static const QRegularExpression key(R"(^[a-z][a-z0-9-]{0,63}\z)");
+    QSet<QString> ids{"feed", "output"};
+    double sum = 0;
+    const bool split = ports.first().percent.has_value();
+    for (const auto& p : ports) {
+        if (!key.match(p.id).hasMatch() || ids.contains(p.id) || p.role.trimmed().isEmpty()
+            || p.role.size() > 80 || p.percent.has_value() != split) return false;
+        ids.insert(p.id);
+        if (split) {
+            if (!(*p.percent > 0 && *p.percent < 100)) return false;
+            sum += *p.percent;
+        }
+    }
+    return !split || std::abs(sum - 100) <= 1e-9;
+}
+
+static std::optional<UnitKind> symbolKind(const QString& symbol, int count) {
+    if (symbol == "screening")
+        return count == 2 ? UnitKind::Screening : UnitKind::ThreeProductScreening;
+    if (symbol == "flotation")
+        return count == 2 ? UnitKind::Flotation : UnitKind::ThreeProductFlotation;
+    return std::nullopt;
+}
+
+bool readConfiguredOutputs(const QJsonObject& object, const QString& symbol,
+                           UnitKind& kind, OutputPorts& ports) {
+    const auto array = object.value("ports").toArray();
+    const auto strategy = symbolKind(symbol, array.size());
+    if (!strategy || array.size() > maxOutputPorts || array.size() != object.value("outputs").toInt()
+        || object.contains("leftSplitPercent")) return false;
+    OutputPorts result;
+    for (const auto& item : array) {
+        const auto obj = item.toObject();
+        OutputPort p{obj.value("id").toString(), obj.value("role").toString()};
+        if (obj.contains("percent")) p.percent = obj.value("percent").toDouble();
+        result.append(p);
+    }
+    if (!validOutputPorts(result, *strategy)
+        || object.value("balanceModel") != (result.first().percent ? "split" : "separation"))
+        return false;
+    kind = *strategy;
+    ports = result;
+    return true;
 }
 
 bool UnitRegistry::registerJson(const QByteArray& bytes, QString& error) {
@@ -79,23 +133,29 @@ bool UnitRegistry::registerJson(const QByteArray& bytes, QString& error) {
         error = "设备标识无效、重复或名称无效"; return false;
     }
     const int outputs = obj.value("outputs").toInt();
-    if (obj.value("inputs").toInt() != 1 || (outputs != 2 && outputs != 3)
-        || obj.value("balanceModel") != "separation") {
-        error = "目前仅支持单入料、二或三产品的分选模型"; return false;
-    }
     const auto symbol = obj.value("symbol").toString();
+    if (obj.value("inputs").toInt() != 1) {
+        error = "目前仅支持单入料设备"; return false;
+    }
     UnitKind kind;
-    if (symbol == "screening")
-        kind = outputs == 2 ? UnitKind::Screening : UnitKind::ThreeProductScreening;
-    else if (symbol == "flotation")
-        kind = outputs == 2 ? UnitKind::Flotation : UnitKind::ThreeProductFlotation;
-    else { error = "不支持的设备符号"; return false; }
+    OutputPorts ports;
+    if (obj.contains("ports")) {
+        if (!readConfiguredOutputs(obj, symbol, kind, ports)) {
+            error = "出口数量、标识、角色或比例无效，分流比例之和必须为 100%"; return false;
+        }
+    } else {
+        const auto strategy = symbolKind(symbol, outputs);
+        if (!strategy || (outputs != 2 && outputs != 3) || obj.value("balanceModel") != "separation") {
+            error = "无端口列表时仅支持二或三产品分选设备"; return false;
+        }
+        kind = *strategy;
+    }
     const double width = obj.value("defaultWidth").toDouble();
     const double height = obj.value("defaultHeight").toDouble();
     if (width < 160 || width > 720 || height < 30 || height > 5000) {
         error = "设备尺寸无效"; return false;
     }
-    m_definitions.append({kind, id, name, "自定义设备", width, height});
+    m_definitions.append({kind, id, name, "自定义设备", width, height, ports});
     return true;
 }
 } // namespace afs

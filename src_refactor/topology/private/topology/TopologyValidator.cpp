@@ -17,10 +17,13 @@ void addWarning(QVector<TopologyIssue>& issues, IssueCode code,
     issues.append({IssueSeverity::Warning, code, objectId, message});
 }
 
-bool validSourcePort(NodeKind kind, PortKind port) {
-    if (kind == NodeKind::Flotation)
-        return port == PortKind::LeftProduct || port == PortKind::MiddleProduct
-            || port == PortKind::RightProduct;
+bool validSourcePort(const TopologyGraph& graph, const PortRef& source) {
+    const auto kind = graph.nodeKind(source.nodeId);
+    const auto port = source.port;
+    if (kind == NodeKind::Flotation) {
+        const auto* node = graph.flotationNode(source.nodeId);
+        return node && flotationProductPorts(*node).contains(port);
+    }
     if (kind == NodeKind::StoragePool) return port == PortKind::PoolOutput;
     return port == PortKind::MergeOutput;
 }
@@ -43,7 +46,7 @@ QVector<TopologyIssue> TopologyValidator::validate(const TopologyGraph& graph) {
         if (stream->source) {
             if (!graph.containsNode(stream->source->nodeId)) {
                 addError(issues, IssueCode::MissingNode, streamId, QStringLiteral("物料流来源节点不存在"));
-            } else if (!validSourcePort(graph.nodeKind(stream->source->nodeId), stream->source->port)) {
+            } else if (!validSourcePort(graph, *stream->source)) {
                 addError(issues, IssueCode::InvalidPort, streamId, QStringLiteral("物料流连接了无效的输出端口"));
             }
         }
@@ -73,10 +76,20 @@ QVector<TopologyIssue> TopologyValidator::validate(const TopologyGraph& graph) {
                         addError(issues, IssueCode::MissingProduct, nodeId,
                                  QStringLiteral("浮选单元的每个产品端口必须恰好有一条物流"));
                 }
-                if (!flotation->hasMiddleProduct
-                    && !graph.streamsFrom(nodeId, PortKind::MiddleProduct).isEmpty())
-                    addError(issues, IssueCode::InvalidPort, nodeId,
-                             QStringLiteral("二产品单元不能包含中间产品物流"));
+                const auto count = flotation->configuredCount;
+                if (count && (count < 2 || count > 8 || flotation->leftSplitPercent || flotation->hasMiddleProduct))
+                    addError(issues, IssueCode::InvalidPort, nodeId, QStringLiteral("自定义出口数量或模型无效"));
+                const auto& ratios = flotation->splitPercents;
+                if (!ratios.isEmpty()) {
+                    double total = 0;
+                    bool valid = ratios.size() == count;
+                    for (double ratio : ratios) {
+                        valid = valid && ratio > 0 && ratio < 100;
+                        total += ratio;
+                    }
+                    if (!valid || std::abs(total - 100) > 1e-9)
+                        addError(issues, IssueCode::InvalidMeasurement, nodeId, QStringLiteral("出口分流比例无效"));
+                }
             }
         } else if (graph.nodeKind(nodeId) == NodeKind::Merge) {
             if (graph.streamsTo(nodeId, PortKind::MergeInput).size() < 2)

@@ -54,7 +54,12 @@ bool ProcessJson::read(const QJsonObject& root, ProcessDesign& result, QString* 
         unit.width = width;
         unit.bodyHeight = bodyHeight;
         const auto kind = object.value("kind");
-        {
+        const bool configured = kind == "configured-screening" || kind == "configured-flotation";
+        if (configured) {
+            if (!readConfiguredOutputs(object, kind.toString().section('-', 1), unit.kind, unit.ports)) {
+                setError(error, "自定义出口配置无效"); return false;
+            }
+        } else {
             const auto parsedKind = kind.isString() ? unitKindFromKey(kind.toString()) : std::nullopt;
             if (!parsedKind) {
                 setError(error, "流程单元类型无效"); return false;
@@ -75,6 +80,9 @@ bool ProcessJson::read(const QJsonObject& root, ProcessDesign& result, QString* 
                 setError(error, "自定义设备标识无效"); return false;
             }
             unit.definitionId = definition.toString();
+        }
+        if (configured ? unit.definitionId.isEmpty() : object.contains("ports")) {
+            setError(error, "自定义出口配置无效"); return false;
         }
         const auto name = object.value("displayName");
         if (!name.isUndefined()) {
@@ -115,11 +123,9 @@ bool ProcessJson::read(const QJsonObject& root, ProcessDesign& result, QString* 
                 setError(error, "终端产品线长度记录无效"); return false;
             }
             const auto lengths = terminalLengths.toObject();
-            const QStringList allowedKeys = hasMiddleProduct(unit.kind)
-                ? QStringList{"left", "middle", "right"}
-                : isTerminalStoragePool(unit.kind) ? QStringList{}
-                : isNonSeparatingUnit(unit.kind) ? QStringList{"right"}
-                : QStringList{"left", "right"};
+            QStringList allowedKeys;
+            for (auto side : productSides(unit.kind, unit.ports))
+                allowedKeys.append(productSideSuffix(side, unit.ports).mid(1));
             for (auto it = lengths.constBegin(); it != lengths.constEnd(); ++it) {
                 double length = 0.0;
                 if (!allowedKeys.contains(it.key()) || !finiteNumber(it.value(), length)

@@ -5,6 +5,12 @@
 namespace afs::topology {
 
 QVector<PortKind> flotationProductPorts(const FlotationNode& node) {
+    if (node.configuredCount) {
+        QVector<PortKind> result;
+        for (int i = 0; i < node.configuredCount && configuredPort(i) <= PortKind::ConfiguredLast; ++i)
+            result.append(configuredPort(i));
+        return result;
+    }
     QVector<PortKind> ports{PortKind::LeftProduct};
     if (node.hasMiddleProduct) ports.append(PortKind::MiddleProduct);
     ports.append(PortKind::RightProduct);
@@ -16,7 +22,7 @@ ProductMetrics FlotationPerformance::forPort(PortKind port) const {
     case PortKind::LeftProduct: return left;
     case PortKind::MiddleProduct: return middle;
     case PortKind::RightProduct: return right;
-    default: return {};
+    default: return configured.value(port);
     }
 }
 
@@ -25,7 +31,8 @@ void FlotationPerformance::setForPort(PortKind port, ProductMetrics value) {
     case PortKind::LeftProduct: left = value; break;
     case PortKind::MiddleProduct: middle = value; break;
     case PortKind::RightProduct: right = value; break;
-    default: break;
+    default: if (port >= PortKind::ConfiguredFirst && port <= PortKind::ConfiguredLast)
+        configured.insert(port, value);
     }
 }
 

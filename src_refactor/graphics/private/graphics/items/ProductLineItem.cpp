@@ -15,9 +15,13 @@
 
 namespace afs {
 
+double ProductLineItem::direction() const {
+    return outletDirection(m_side, m_sourceUnit->unit().ports.size());
+}
+
 ProductLineItem::ProductLineItem(FlotationUnitItem* sourceUnit, ProductSide side)
     : QGraphicsPathItem(sourceUnit), m_sourceUnit(sourceUnit), m_side(side),
-      m_streamId(sourceUnit->unit().id + productSideSuffix(side)) {
+      m_streamId(sourceUnit->unit().id + productSideSuffix(side, sourceUnit->unit().ports)) {
     setFlag(ItemIsSelectable);
     setFlag(ItemIsFocusable);
     setAcceptHoverEvents(true);
@@ -34,7 +38,7 @@ ProductLineItem::ProductLineItem(FlotationUnitItem* sourceUnit, ProductSide side
 
 double ProductLineItem::sideX() const {
     if (hasCenteredVerticalPorts(m_sourceUnit->unit().kind)) return 0.0;
-    return productSideDirection(m_side) * m_sourceUnit->unit().width / 2.0;
+    return direction() * m_sourceUnit->unit().width / 2.0;
 }
 
 QPointF ProductLineItem::sourceAnchorPosition() const {

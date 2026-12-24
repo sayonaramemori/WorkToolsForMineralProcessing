@@ -1,12 +1,14 @@
 #pragma once
 #include "core/FlotationUnit.h"
 #include <QVector>
+#include <QJsonObject>
 
 namespace afs {
 struct UnitDefinition {
     UnitKind kind;
     QString id, name, group;
     double width, height;
+    OutputPorts ports;
     FlotationUnit create(QString instanceId, QPointF position) const;
 };
 
@@ -21,6 +23,10 @@ private:
     QVector<UnitDefinition> m_definitions;
 };
 
+bool validOutputPorts(const OutputPorts& ports, UnitKind kind);
+// Shared by equipment definitions and self-contained project records.
+bool readConfiguredOutputs(const QJsonObject& object, const QString& symbol,
+                           UnitKind& kind, OutputPorts& ports);
 bool isCustomUnitId(const QString& id);
 QString unitKindKey(UnitKind kind);
 std::optional<UnitKind> unitKindFromKey(const QString& key);

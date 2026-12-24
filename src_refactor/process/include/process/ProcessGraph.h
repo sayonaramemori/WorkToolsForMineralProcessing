@@ -11,6 +11,7 @@ struct ProcessUnit {
     UnitKind kind{UnitKind::Flotation};
     QString definitionId, displayName, poolLabel;
     double leftSplitPercent{50};
+    OutputPorts ports;
     QString label() const { return displayName.isEmpty() ? QString("单元 %1").arg(id) : displayName; }
     QVector<ProductSide> outlets() const;
 };

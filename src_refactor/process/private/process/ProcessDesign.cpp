@@ -3,14 +3,11 @@
 
 namespace afs {
 QVector<ProductSide> ProcessUnit::outlets() const {
-    if (isTerminalStoragePool(kind)) return {};
-    if (isNonSeparatingUnit(kind)) return {ProductSide::Right};
-    if (hasMiddleProduct(kind)) return {ProductSide::Left, ProductSide::Middle, ProductSide::Right};
-    return {ProductSide::Left, ProductSide::Right};
+    return productSides(kind, ports);
 }
 
 void ProcessDesign::appendUnit(const FlotationUnit& u, QHash<QString, double> lengths) {
-    graph.units.append({u.id, u.kind, u.definitionId, u.displayName, u.poolLabel, u.leftSplitPercent});
+    graph.units.append({u.id, u.kind, u.definitionId, u.displayName, u.poolLabel, u.leftSplitPercent, u.ports});
     layout.units.insert(u.id, {u.position, u.width, u.bodyHeight, u.ballMillDiameter,
                                u.inputLength, std::move(lengths)});
 }
@@ -22,6 +19,7 @@ FlotationUnit ProcessDesign::materialize(const ProcessUnit& u) const {
     result.displayName = u.displayName;
     result.poolLabel = u.poolLabel;
     result.leftSplitPercent = u.leftSplitPercent;
+    result.ports = u.ports;
     result.inputLength = l.inputLength;
     result.ballMillDiameter = l.ballMillDiameter;
     return result;

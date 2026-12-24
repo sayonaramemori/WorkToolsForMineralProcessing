@@ -37,15 +37,8 @@ FlotationUnitItem::FlotationUnitItem(FlotationUnit unit) : m_unit(std::move(unit
     setFlags(ItemIsMovable | ItemIsSelectable | ItemSendsGeometryChanges);
     setCursor(Qt::OpenHandCursor);
     m_inputLine = new InputLineItem(this);
-    if (isNonSeparatingUnit(m_unit.kind)) {
-        if (!isTerminalStoragePool(m_unit.kind))
-            m_rightProduct = new ProductLineItem(this, ProductSide::Right);
-    } else {
-        m_leftProduct = new ProductLineItem(this, ProductSide::Left);
-        if (hasMiddleProduct(m_unit.kind))
-            m_middleProduct = new ProductLineItem(this, ProductSide::Middle);
-        m_rightProduct = new ProductLineItem(this, ProductSide::Right);
-    }
+    for (auto side : productSides(m_unit.kind, m_unit.ports))
+        m_products.append(new ProductLineItem(this, side));
 }
 
 void FlotationUnitItem::restoreDimensions(double width, std::optional<double> diameter,
@@ -97,11 +90,7 @@ bool FlotationUnitItem::setLeftSplitPercent(double percent) {
 }
 
 QList<ProductLineItem*> FlotationUnitItem::products() const {
-    QList<ProductLineItem*> result;
-    if (m_leftProduct) result.append(m_leftProduct);
-    if (m_middleProduct) result.append(m_middleProduct);
-    if (m_rightProduct) result.append(m_rightProduct);
-    return result;
+    return m_products;
 }
 
 QPointF FlotationUnitItem::inputAnchorScenePosition() const {

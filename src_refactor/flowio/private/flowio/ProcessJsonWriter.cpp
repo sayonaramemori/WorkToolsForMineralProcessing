@@ -20,6 +20,20 @@ void ProcessJson::write(const ProcessDesign& design, QJsonObject& root) {
             {"y", value.position.y()}, {"width", value.width}, {"bodyHeight", value.bodyHeight},
             {"kind", unitKindKey(value.kind)}};
         if (!value.definitionId.isEmpty()) unitObject.insert("definitionId", value.definitionId);
+        if (!value.ports.isEmpty()) {
+            // Legacy readers must reject this kind rather than drop unrecognized outlets.
+            unitObject.insert("kind", isSizingSeparation(value.kind)
+                ? "configured-screening" : "configured-flotation");
+            unitObject.insert("balanceModel", value.ports.first().percent ? "split" : "separation");
+            unitObject.insert("outputs", int(value.ports.size()));
+            QJsonArray ports;
+            for (const auto& p : value.ports) {
+                QJsonObject port{{"id", p.id}, {"role", p.role}};
+                if (p.percent) port.insert("percent", *p.percent);
+                ports.append(port);
+            }
+            unitObject.insert("ports", ports);
+        }
         if (!value.displayName.isEmpty()) unitObject.insert("displayName", value.displayName);
         if (value.inputLength) unitObject.insert("inputLength", *value.inputLength);
         if (value.kind == UnitKind::BallMill)

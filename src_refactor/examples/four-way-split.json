@@ -1,0 +1,16 @@
+{
+  "id": "four-way-split",
+  "name": "四路定比分流器",
+  "inputs": 1,
+  "outputs": 4,
+  "balanceModel": "split",
+  "symbol": "screening",
+  "defaultWidth": 480,
+  "defaultHeight": 100,
+  "ports": [
+    {"id": "north", "role": "北线", "percent": 10},
+    {"id": "south", "role": "南线", "percent": 20},
+    {"id": "east", "role": "东线", "percent": 30},
+    {"id": "west", "role": "西线", "percent": 40}
+  ]
+}

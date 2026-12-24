@@ -46,7 +46,7 @@ ObjectPropertyState CanvasProperties::describe(const FlowsheetScene& scene) {
         state.fields.append({"input", "入料线长度", unit->inputLine()->length(), 30, 5000});
         for (auto* product : unit->products())
             lengthField(state, product, "output/" + product->streamId(), hasCenteredVerticalPorts(unit->unit().kind)
-                ? QString("出料") : productSideLabel(product->side()) + "出料");
+                ? QString("出料") : productSideLabel(product->side(), unit->unit().ports) + "出料");
         if (unit->unit().kind == UnitKind::BinarySplitter)
             state.fields.append({"split", "左支路比例（%）", unit->unit().leftSplitPercent, 0.1, 99.9});
         if (unit->products().size() == 1) state.streamId = unit->products().front()->streamId();

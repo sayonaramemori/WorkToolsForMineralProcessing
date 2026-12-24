@@ -91,8 +91,8 @@ bool AnnotationManager::anchorForStream(const QString& streamId, QPointF& anchor
                 const QPainterPath path = product->path();
                 anchor = product->mapToScene(path.pointAtPercent(0.52));
             }
-            defaultOffset = product->side() == ProductSide::Left ? QPointF(-145, -25)
-                : product->side() == ProductSide::Middle ? QPointF(-60, -25)
+            defaultOffset = product->direction() < 0 ? QPointF(-145, -25)
+                : product->direction() == 0 ? QPointF(-60, -25)
                                                          : QPointF(14, -25);
             return true;
         }

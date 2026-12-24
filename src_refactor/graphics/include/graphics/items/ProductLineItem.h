@@ -21,6 +21,7 @@ public:
 
     [[nodiscard]] FlotationUnitItem* sourceUnit() const { return m_sourceUnit; }
     [[nodiscard]] FlotationUnitItem* targetUnit() const { return m_targetUnit; }
+    [[nodiscard]] double direction() const;
     [[nodiscard]] ProductSide side() const { return m_side; }
     [[nodiscard]] const QString& streamId() const { return m_streamId; }
     [[nodiscard]] bool isConnected() const { return m_targetUnit != nullptr; }

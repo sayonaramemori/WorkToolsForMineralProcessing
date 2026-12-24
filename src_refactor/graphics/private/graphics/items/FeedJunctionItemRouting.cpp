@@ -113,8 +113,8 @@ void FeedJunctionItem::updatePath() {
     int entryIndex = 0;
     for (auto* product : m_recycleProducts) {
         const QPointF end = product->unconnectedEndScenePosition();
-        const bool left = product->side() == ProductSide::Left
-            || (product->side() == ProductSide::Middle
+        const bool left = product->direction() < 0
+            || (product->direction() == 0
                 && end.x() <= m_targetUnit->scenePos().x());
         appendSourcePath(m_linePath, product->streamId(), product->sourceAnchorScenePosition(), end, left,
                          left ? leftIndex++ : rightIndex++, entryIndex++);

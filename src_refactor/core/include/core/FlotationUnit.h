@@ -1,4 +1,5 @@
 #pragma once
+#include "core/ProductSide.h"
 
 #include <QPointF>
 #include <QString>
@@ -83,6 +84,19 @@ enum class UnitKind {
     return kind == UnitKind::TailingsPool;
 }
 
+inline QVector<ProductSide> productSides(UnitKind kind, const OutputPorts& ports) {
+    if (isTerminalStoragePool(kind)) return {};
+    if (isNonSeparatingUnit(kind)) return {ProductSide::Right};
+    if (!ports.isEmpty()) {
+        QVector<ProductSide> sides;
+        for (int i = 0; i < ports.size(); ++i)
+            sides.append(ProductSide(int(ProductSide::ConfiguredFirst) + i));
+        return sides;
+    }
+    if (hasMiddleProduct(kind)) return {ProductSide::Left, ProductSide::Middle, ProductSide::Right};
+    return {ProductSide::Left, ProductSide::Right};
+}
+
 struct FlotationUnit {
     QString id;
     QPointF position;
@@ -97,6 +111,7 @@ struct FlotationUnit {
     double ballMillDiameter{64.0};
     QString displayName;
     QString definitionId; // Optional custom identity. kind remains the portable strategy.
+    OutputPorts ports;
 
     [[nodiscard]] QString label() const {
         return displayName.isEmpty() ? QStringLiteral("单元 %1").arg(id) : displayName;

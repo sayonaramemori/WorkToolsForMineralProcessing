@@ -19,7 +19,7 @@ ProcessDesign CanvasTopologyBuilder::capture(const FlowsheetScene& scene) {
             layout = {u.position, u.width, u.bodyHeight, u.ballMillDiameter, u.inputLength, {}};
             for (auto* product : unit->products()) {
                 if (auto length = product->terminalLengthOverride())
-                    layout.terminalLengths.insert(productSideSuffix(product->side()).mid(1), *length);
+                    layout.terminalLengths.insert(product->streamId().section(':', 1), *length);
                 if (auto y = product->manualRouteY()) design.layout.routes[product->streamId()].y = y;
             }
         } else if (auto* merge = dynamic_cast<MergeJunctionItem*>(item)) {

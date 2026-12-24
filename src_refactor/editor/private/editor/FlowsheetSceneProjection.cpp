@@ -156,7 +156,7 @@ bool FlowsheetScene::replaceDesign(const ProcessDesign& design, QString* error) 
         staging.addItem(item);
         const auto lengths = design.layout.units.value(u.id).terminalLengths;
         for (auto* p : item->products()) {
-            const auto key = productSideSuffix(p->side()).mid(1);
+            const auto key = p->streamId().section(':', 1);
             if (lengths.contains(key)) p->setTerminalLength(lengths.value(key));
             p->setManualRouteY(design.layout.routes.value(p->streamId()).y);
         }

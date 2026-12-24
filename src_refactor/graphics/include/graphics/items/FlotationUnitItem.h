@@ -41,9 +41,7 @@ private:
     bool m_nameVisible{false};
     FlotationUnit m_unit;
     class InputLineItem* m_inputLine{nullptr};
-    class ProductLineItem* m_leftProduct{nullptr};
-    class ProductLineItem* m_middleProduct{nullptr};
-    class ProductLineItem* m_rightProduct{nullptr};
+    QList<class ProductLineItem*> m_products;
 };
 
 } // namespace afs
