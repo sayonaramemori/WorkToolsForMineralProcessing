@@ -9,6 +9,7 @@ local layers = {
     {"topology"},
     {"model", "core", "topology"},
     {"process", "core", "model", "topology"},
+    {"history", "process"},
     {"flowio", "core", "process"},
     {"projectio", "core", "flowio", "process", "model"},
     {"contracts", "model"},
@@ -20,7 +21,6 @@ local layers = {
     {"adapters", "process", "editor", "graphics", "model"},
     {"annotations", "core", "document", "editor", "graphics", "topology"},
     {"persistence", "projectio", "flowio", "process", "adapters", "calculation", "document", "editor"},
-    {"history", "document", "editor", "persistence"},
     {"clipboard", "annotations", "core", "document", "editor", "graphics"},
     {"templates", "clipboard", "contracts", "document", "editor", "graphics", "persistence"},
     {"export", "core", "document", "model"},
@@ -36,7 +36,8 @@ for _, parts in ipairs(layers) do
             set_kind("headeronly")
         else
             add_rules("qt.static")
-            if not headless[name] then add_frameworks("QtGui", "QtWidgets") end
+            if name == "history" then add_frameworks("QtGui")
+            elseif not headless[name] then add_frameworks("QtGui", "QtWidgets") end
             if name == "export" then add_frameworks("QtSvg") end
             add_files(name .. "/private/**.cpp")
             if name == "app" then remove_files("app/private/main.cpp") end
@@ -85,6 +86,14 @@ target("equipment_test")
     add_files("tests/EquipmentTest.cpp")
     set_targetdir("build/tests")
 
+target("history_target_test")
+    set_default(false)
+    add_rules("qt.console")
+    add_frameworks("QtGui")
+    add_deps("history")
+    add_files("tests/HistoryTargetTest.cpp")
+    set_targetdir("build/tests")
+
 target("project_codec_test")
     set_default(false)
     add_rules("qt.console")
@@ -103,7 +112,7 @@ target("connection_commands_test")
     set_default(false)
     add_rules("qt.widgetapp")
     add_frameworks("QtTest")
-    add_deps("history", "clipboard", "templates")
+    add_deps("session", "templates")
     add_files("tests/ConnectionCommandsTest.cpp")
     set_targetdir("build/tests")
 
@@ -169,7 +178,7 @@ regression("closed_loop_test", {"adapters"}, {internal={"topology"}})
 regression("canvas_view_test", {"ui"})
 regression("export_test", {"export"}, {svg=true})
 regression("excel_export_test", {"export"}, {console=true})
-regression("project_io_test", {"clipboard", "history"}, {fixtures=true, internal={"topology"}})
+regression("project_io_test", {"session"}, {fixtures=true, internal={"topology"}})
 regression("calculation_service_test", {"calculation"}, {console=true, internal={"calculation"}})
 regression("table_session_test", {"controllers"}, {console=true})
 

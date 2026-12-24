@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/SceneHistoryTarget.h"
 #include "history/ProjectUndoManager.h"
 #include <QPointF>
 
@@ -27,6 +28,7 @@ private:
     ProjectSession& m_session;
     QString m_path;
     bool m_replacing{false};
+    SceneHistoryTarget m_historyTarget;
     ProjectUndoManager m_history;
     void refreshStreams(bool labelsOnly = false);
     void finishReplacement(const QString& path);

@@ -7,6 +7,7 @@
 #include "graphics/items/InputLineItem.h"
 #include "graphics/items/MergeJunctionItem.h"
 #include "history/ProjectUndoManager.h"
+#include "app/SceneHistoryTarget.h"
 #include "clipboard/FlowGroupClipboard.h"
 #include <QCoreApplication>
 #include <cmath>
@@ -17,7 +18,8 @@ int checkProjectHistory() {
     FlowsheetScene undoScene;
     FlowsheetDocument undoDocument;
     undoScene.addItem(new FlotationUnitItem({"undo-a", {0, 0}}));
-    ProjectUndoManager undoManager(undoScene, undoDocument, {}, {});
+    SceneHistoryTarget historyTarget(undoScene, undoDocument);
+    ProjectUndoManager undoManager(historyTarget, {}, {});
     undoManager.initialize();
     undoScene.addItem(new FlotationUnitItem({"undo-b", {300, 200}}));
     undoDocument.setDryMass("undo-a:left", 25.0);

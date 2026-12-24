@@ -9,13 +9,15 @@ namespace afs {
 
 ProjectController::ProjectController(ProjectSession& session)
     : QObject(&session), m_session(session),
-      m_history(session.scene, session.document,
+      m_historyTarget(session.scene, session.document),
+      m_history(m_historyTarget,
           [this] { m_replacing = true; },
           [this] {
               m_session.scene.refreshAppearance();
               m_replacing = false;
               emit projectRestored();
           }, this) {
+    connect(&session.scene, &FlowsheetScene::unitsMoving, &m_history, &ProjectUndoManager::noteMovement);
     connect(&m_history, &ProjectUndoManager::unitRenamed, this, [this] { refreshStreams(true); });
     connect(&session.scene, &FlowsheetScene::topologyChanged, this, [this] {
         // Deserialization has already recalculated the saved scenarios.

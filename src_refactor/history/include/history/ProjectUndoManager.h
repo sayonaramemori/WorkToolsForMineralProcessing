@@ -1,6 +1,6 @@
 #pragma once
 
-#include "editor/CanvasProperties.h"
+#include "history/HistoryTarget.h"
 #include <QByteArray>
 #include <QObject>
 #include <functional>
@@ -11,28 +11,24 @@ class QUndoStack;
 
 namespace afs {
 
-class FlowsheetDocument;
-class FlowsheetScene;
-struct MovementState;
-
 class ProjectUndoManager final : public QObject {
     Q_OBJECT
 public:
-    ProjectUndoManager(FlowsheetScene& scene, FlowsheetDocument& document,
+    // The target must outlive the manager.
+    ProjectUndoManager(HistoryTarget& target,
                        std::function<void()> beforeRestore,
                        std::function<void()> afterRestore,
                        QObject* parent = nullptr);
 
     void initialize();
+    void noteMovement() { if (!m_restoring) m_unitsMoved = true; }
     void scheduleCheckpoint(const QString& description = QStringLiteral("编辑项目"));
     bool renameUnit(const UnitRename& change);
     void clearHistory();
     void markClean();
     // Flush a discrete command boundary without marking the project clean.
     void commitPending();
-    // Must be called before the scene/document referenced by this manager are
-    // destroyed. It cancels delayed snapshot work that could otherwise run
-    // while Qt is tearing down the window.
+    // Cancel delayed work before the target starts tearing down its state.
     void shutdown();
     [[nodiscard]] bool hasPending() const { return m_pending; }
     [[nodiscard]] bool isClean() const;
@@ -52,8 +48,7 @@ private:
     void replayMovement(const MovementState& state);
     std::optional<UnitRename> m_rename;
     void replayName(const QString& id, const QString& name);
-    FlowsheetScene& m_scene;
-    FlowsheetDocument& m_document;
+    HistoryTarget& m_target;
     QUndoStack* m_stack;
     QTimer* m_timer;
     QByteArray m_currentSnapshot;

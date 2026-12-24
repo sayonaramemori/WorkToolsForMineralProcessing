@@ -1,12 +1,12 @@
 #pragma once
 #include "contracts/NumericProperty.h"
+#include "process/UnitRename.h"
 #include <QString>
 #include <QVector>
 #include <optional>
 
 namespace afs {
 class FlowsheetScene;
-struct UnitRename { QString id, before, after; };
 
 class CanvasProperties final {
 public:

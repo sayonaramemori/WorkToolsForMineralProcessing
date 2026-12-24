@@ -4,6 +4,7 @@
 #include "graphics/items/FlotationUnitItem.h"
 #include "persistence/ProjectSerializer.h"
 #include "history/ProjectUndoManager.h"
+#include "app/SceneHistoryTarget.h"
 #include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -58,7 +59,8 @@ int checkScenarioNotes() {
         || !restored.annotationRecord(original.id).noteBorderVisible
         || restored.annotationRecord(original.id).manualOffset != changed.manualOffset
         || restored.annotationRecord(original.id).notePointSize != changed.notePointSize) return 115;
-    ProjectUndoManager undo(loaded, restored, {}, {});
+    SceneHistoryTarget historyTarget(loaded, restored);
+    ProjectUndoManager undo(historyTarget, {}, {});
     undo.initialize();
     restored.removeAnnotationRecord(original.id);
     undo.undo();

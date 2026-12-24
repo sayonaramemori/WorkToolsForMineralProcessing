@@ -8,6 +8,7 @@
 #include "templates/FlowTemplateStore.h"
 #include "persistence/ProjectSerializer.h"
 #include "history/ProjectUndoManager.h"
+#include "app/SceneHistoryTarget.h"
 #include <QApplication>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -73,7 +74,8 @@ static void batches() {
     const auto id = store.save("template", snapshot);
     const auto saved = store.load(id);
     CHECK(saved);
-    ProjectUndoManager history(scene, doc, {}, {});
+    SceneHistoryTarget historyTarget(scene, doc);
+    ProjectUndoManager history(historyTarget, {}, {});
     QObject::connect(&scene, &FlowsheetScene::topologyChanged, &history, [&] { history.scheduleCheckpoint(); });
     history.initialize();
     QSignalSpy changes(&scene, &FlowsheetScene::topologyChanged);
