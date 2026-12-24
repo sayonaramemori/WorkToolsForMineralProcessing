@@ -16,7 +16,6 @@ namespace afs::project_serialization {
 
 struct ProjectData {
     ProcessDesign design;
-    FlowsheetSnapshot snapshot; // Validated once at the JSON boundary.
     QHash<QString, QString> productNames;
     QHash<QString, AnnotationRecord> annotations;
     QVector<ExperimentScenario> scenarios;

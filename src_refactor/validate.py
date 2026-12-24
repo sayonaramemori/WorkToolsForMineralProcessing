@@ -33,7 +33,7 @@ with TemporaryDirectory() as sandbox:
     run(sys.executable, 'check_layers.py')
     subprocess.run(['xmake', 'build', '-P', '.', '-a'], cwd=root, check=True)
     for name in targets:
-        inputs = fixtures if name in ('process_graph_test', 'equipment_test') else []
+        inputs = fixtures if name in ('process_graph_test', 'equipment_test', 'project_codec_test') else []
         run(root / 'build/tests' / (name + extension), *inputs)
         print(f'{name}: PASS', flush=True)
 

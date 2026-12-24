@@ -2,7 +2,7 @@ set_project("AutoFlotationSheetRefactor")
 set_languages("c++20")
 add_rules("mode.debug", "mode.release")
 
-local headless = {process=true, flowio=true, core=true, topology=true, model=true, contracts=true,
+local headless = {process=true, flowio=true, projectio=true, core=true, topology=true, model=true, contracts=true,
                   document=true, calculation=true, controllers=true}
 local layers = {
     {"core"},
@@ -10,6 +10,7 @@ local layers = {
     {"model", "core", "topology"},
     {"process", "core", "model", "topology"},
     {"flowio", "core", "process"},
+    {"projectio", "core", "flowio", "process", "model"},
     {"contracts", "model"},
     {"document", "core", "model", "topology"},
     {"calculation", "contracts", "document", "model", "topology"},
@@ -18,7 +19,7 @@ local layers = {
     {"editor", "contracts", "graphics", "process"},
     {"adapters", "process", "editor", "graphics", "model"},
     {"annotations", "core", "document", "editor", "graphics", "topology"},
-    {"persistence", "flowio", "process", "adapters", "calculation", "core", "document", "editor", "graphics", "model"},
+    {"persistence", "projectio", "flowio", "process", "adapters", "calculation", "document", "editor"},
     {"history", "document", "editor", "persistence"},
     {"clipboard", "annotations", "core", "document", "editor", "graphics"},
     {"templates", "clipboard", "contracts", "document", "editor", "graphics", "persistence"},
@@ -82,6 +83,13 @@ target("equipment_test")
     add_frameworks("QtSvg")
     add_deps("app")
     add_files("tests/EquipmentTest.cpp")
+    set_targetdir("build/tests")
+
+target("project_codec_test")
+    set_default(false)
+    add_rules("qt.console")
+    add_deps("projectio")
+    add_files("tests/ProjectCodecTest.cpp")
     set_targetdir("build/tests")
 
 target("process_graph_test")

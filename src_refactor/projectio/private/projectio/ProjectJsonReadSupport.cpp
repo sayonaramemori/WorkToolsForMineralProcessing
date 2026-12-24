@@ -1,10 +1,22 @@
-#include <QColor>
-#include "persistence/ProjectJsonReadSupport.h"
+#include "projectio/ProjectJsonReadSupport.h"
 #include <cmath>
 
 namespace afs::project_serialization::json_read {
 
-bool readAnnotationRecord(const QJsonObject& object, AnnotationRecord& item, QString* error) {
+ColorValue readColor(const QString& text, LegacyColorResolver legacy) {
+    if (text.isEmpty()) return {};
+    if (text.startsWith('#') && (text.size() == 7 || text.size() == 9)) {
+        const auto digits = QStringView(text).sliced(1);
+        for (const auto ch : digits)
+            if (!QStringView(u"0123456789abcdefABCDEF").contains(ch)) return {};
+        ColorValue value;
+        value.argb = digits.toUInt(nullptr, 16) | (digits.size() == 6 ? 0xff000000u : 0u);
+        return value;
+    }
+    return legacy ? legacy(text) : ColorValue{};
+}
+
+bool readAnnotationRecord(const QJsonObject& object, AnnotationRecord& item, QString* error, LegacyColorResolver legacy) {
     double offsetX = 0, offsetY = 0;
     const int kind = object.value("kind").toInt(-1);
     const int style = object.value("style").toInt(-1);
@@ -47,9 +59,9 @@ bool readAnnotationRecord(const QJsonObject& object, AnnotationRecord& item, QSt
         || !noteBold.isBool() || !borderVisible.isBool() || !noteColor.isString()) {
         setError(error, "自定义文字样式无效"); return false;
     }
-    QColor parsedNoteColor;
+    ColorValue parsedNoteColor;
     if (!noteColor.toString().isEmpty()) {
-        parsedNoteColor = QColor(noteColor.toString());
+        parsedNoteColor = readColor(noteColor.toString(), legacy);
         if (!parsedNoteColor.isValid()) {
             setError(error, "自定义文字颜色无效"); return false;
         }

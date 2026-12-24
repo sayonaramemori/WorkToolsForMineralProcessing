@@ -1,4 +1,4 @@
-#include "persistence/ProjectJsonReadSupport.h"
+#include "projectio/ProjectJsonReadSupport.h"
 #include <QJsonArray>
 #include <QSet>
 
@@ -59,7 +59,7 @@ bool readMeasurement(const QJsonObject& object, StreamMeasurement& measurement) 
 
 } // namespace
 
-bool readScenarios(const QJsonObject& root, ProjectData& data, QString* error) {
+bool readScenarios(const QJsonObject& root, ProjectData& data, QString* error, LegacyColorResolver legacy) {
     const auto scenarios = root.value("scenarios");
     if (!scenarios.isArray() || scenarios.toArray().isEmpty()) {
         setError(error, "试验方案数据无效"); return false;
@@ -106,7 +106,7 @@ bool readScenarios(const QJsonObject& root, ProjectData& data, QString* error) {
         for (const auto& noteValue : object.value("notes").toArray()) {
             if (!noteValue.isObject()) { setError(error, "方案文字标注无效"); return false; }
             AnnotationRecord record;
-            if (!readAnnotationRecord(noteValue.toObject(), record, error)) return false;
+            if (!readAnnotationRecord(noteValue.toObject(), record, error, legacy)) return false;
             if (record.kind != AnnotationKind::UserNote
                 || scenario.noteAnnotations.contains(record.id)
                 || data.annotations.contains(record.id)) {

@@ -1,6 +1,6 @@
 #include "flowio/ProcessJson.h"
-#include "persistence/ProjectJsonReader.h"
-#include "persistence/ProjectJsonReadSupport.h"
+#include "projectio/ProjectCodec.h"
+#include "projectio/ProjectJsonReadSupport.h"
 #include "flowio/ProjectFormat.h"
 
 #include <QJsonDocument>
@@ -42,10 +42,15 @@ bool upgradeVersion23(QJsonObject& root, QString* error) {
 
 } // namespace
 
-bool ProjectJsonReader::parse(const QByteArray& contents,
-                             project_serialization::ProjectData& data, QString* error) {
+bool ProjectCodec::decode(const QByteArray& contents, project_serialization::ProjectData& result,
+                          QString* error, LegacyColorResolver legacy, FlowsheetSnapshot* validated) {
     using namespace project_serialization;
     using namespace project_serialization::json_read;
+    if (contents.size() > MaximumBytes) {
+        setError(error, "项目快照过大"); return false;
+    }
+    ProjectData data;
+    FlowsheetSnapshot snapshot;
     QJsonParseError parseError;
     const auto document = QJsonDocument::fromJson(contents, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
@@ -77,10 +82,13 @@ bool ProjectJsonReader::parse(const QByteArray& contents,
     }
     if (root.value("version") == QJsonValue(LegacyFormatVersion)
         && !upgradeVersion23(root, error)) return false;
-    return readSettings(root, data, error)
-        && ProcessJson::read(root, data.design, error, &data.snapshot)
-        && readSharedAnnotations(root, data, error)
-        && readScenarios(root, data, error);
+    if (!readSettings(root, data, error, legacy)
+        || !ProcessJson::read(root, data.design, error, &snapshot)
+        || !readSharedAnnotations(root, data, error, legacy)
+        || !readScenarios(root, data, error, legacy)) return false;
+    result = std::move(data);
+    if (validated) *validated = std::move(snapshot);
+    return true;
 }
 
 } // namespace afs

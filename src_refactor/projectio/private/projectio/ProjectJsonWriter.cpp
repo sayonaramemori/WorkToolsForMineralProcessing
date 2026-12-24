@@ -1,10 +1,7 @@
-#include <QColor>
 #include "flowio/ProcessJson.h"
-#include "adapters/CanvasTopologyBuilder.h"
-#include "persistence/ProjectJsonWriter.h"
+#include "projectio/ProjectCodec.h"
 #include "flowio/ProjectFormat.h"
 #include "annotations/ResultMetrics.h"
-#include "document/FlowsheetDocument.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,6 +9,10 @@
 
 namespace afs {
 namespace {
+QString colorString(ColorValue color) {
+    return color.argb ? QStringLiteral("#%1").arg(*color.argb, 8, 16, QLatin1Char('0')) : QString{};
+}
+
 QJsonObject annotationObject(const AnnotationRecord& value) {
     return QJsonObject{{"id", value.id},
             {"kind", static_cast<int>(value.kind)}, {"style", static_cast<int>(value.style)},
@@ -23,8 +24,7 @@ QJsonObject annotationObject(const AnnotationRecord& value) {
             {"noteFontFamily", value.noteFontFamily},
             {"notePointSize", value.notePointSize}, {"noteBold", value.noteBold},
             {"noteBorderVisible", value.noteBorderVisible},
-            {"noteColor", value.noteColor.isValid()
-                ? QColor::fromRgba(*value.noteColor.argb).name(QColor::HexArgb) : QString{}}};
+            {"noteColor", colorString(value.noteColor)}};
 }
 
 QJsonObject measurementObject(const QString& streamId, const StreamMeasurement& value) {
@@ -48,18 +48,17 @@ QJsonObject measurementObject(const QString& streamId, const StreamMeasurement& 
 }
 }
 
-QByteArray ProjectJsonWriter::serialize(const FlowsheetScene& scene,
-                                        const FlowsheetDocument& document) {
+QByteArray ProjectCodec::encode(const project_serialization::ProjectData& data) {
     QJsonArray annotationArray;
-    QStringList annotationIds = document.annotationRecords().keys();
+    QStringList annotationIds = data.annotations.keys();
     std::sort(annotationIds.begin(), annotationIds.end());
     for (const auto& id : annotationIds) {
-        const auto value = document.annotationRecords().value(id);
+        const auto value = data.annotations.value(id);
         if (value.kind == AnnotationKind::Reagent || value.kind == AnnotationKind::UserNote) continue;
         annotationArray.append(annotationObject(value));
     }
     QJsonArray scenarioArray;
-    for (const auto& scenario : document.scenarios()) {
+    for (const auto& scenario : data.scenarios) {
         QJsonArray scenarioMeasurements;
         QStringList ids = scenario.measurements.keys(); std::sort(ids.begin(), ids.end());
         for (const auto& id : ids)
@@ -83,25 +82,24 @@ QByteArray ProjectJsonWriter::serialize(const FlowsheetScene& scene,
         scenarioArray.append(QJsonObject{{"id", scenario.id}, {"name", scenario.name},
             {"calculationMode", scenario.calculationMode == CalculationMode::DataReconciliation
                 ? "reconciliation" : "strict"},
-            {"calculated", scenario.calculationResult.has_value()},
+            {"calculated", data.calculatedScenarioIds.contains(scenario.id)},
             {"measurements", scenarioMeasurements}, {"reagents", reagents}, {"notes", notes}});
     }
     QJsonArray productNameArray;
-    QStringList namedStreamIds = document.productNames().keys();
+    QStringList namedStreamIds = data.productNames.keys();
     std::sort(namedStreamIds.begin(), namedStreamIds.end());
     for (const auto& id : namedStreamIds)
         productNameArray.append(QJsonObject{{"streamId", id},
-                                            {"name", document.productNames().value(id)}});
-    const auto& textSettings = document.annotationTextSettings();
+                                            {"name", data.productNames.value(id)}});
+    const auto& textSettings = data.annotationTextSettings;
     QJsonArray componentArray;
-    for (const auto& component : document.components())
+    for (const auto& component : data.components)
         componentArray.append(QJsonObject{{"id", component.id}, {"name", component.name}});
     QJsonArray exportOrderArray;
-    for (const auto& streamId : document.exportStreamOrder()) exportOrderArray.append(streamId);
+    for (const auto& streamId : data.exportStreamOrder) exportOrderArray.append(streamId);
     QJsonObject annotationTextStyleObject{
         {"pointSize", textSettings.pointSize}, {"bold", textSettings.bold},
-        {"color", textSettings.color.isValid() ? QColor::fromRgba(*textSettings.color.argb).name(QColor::HexArgb)
-                                                 : QString()},
+        {"color", colorString(textSettings.color)},
         {"massUnit", textSettings.massUnit == MassUnit::Custom
              ? textSettings.customMassUnit : massUnitSymbol(textSettings.massUnit)},
         {"resultAnnotationsVisible", textSettings.resultAnnotationsVisible},
@@ -116,10 +114,10 @@ QByteArray ProjectJsonWriter::serialize(const FlowsheetScene& scene,
         {"components", componentArray},
         {"exportStreamOrder", exportOrderArray},
         {"annotationTextStyle", annotationTextStyleObject},
-        {"scenarios", scenarioArray}, {"currentScenario", document.currentScenarioIndex()},
+        {"scenarios", scenarioArray}, {"currentScenario", data.currentScenarioIndex},
         {"annotations", annotationArray}};
 
-    ProcessJson::write(CanvasTopologyBuilder::capture(scene), root);
+    ProcessJson::write(data.design, root);
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 

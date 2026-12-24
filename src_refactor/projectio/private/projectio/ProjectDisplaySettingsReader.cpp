@@ -1,12 +1,11 @@
 #include "annotations/ResultMetrics.h"
-#include <QColor>
-#include "persistence/ProjectJsonReadSupport.h"
+#include "projectio/ProjectJsonReadSupport.h"
 #include <QJsonArray>
 #include <QSet>
 
 namespace afs::project_serialization::json_read {
 
-bool readSettings(const QJsonObject& root, ProjectData& data, QString* error) {
+bool readSettings(const QJsonObject& root, ProjectData& data, QString* error, LegacyColorResolver legacy) {
     const auto components = root.value("components");
     const auto exportStreamOrder = root.value("exportStreamOrder");
     const auto annotationTextStyle = root.value("annotationTextStyle");
@@ -74,9 +73,9 @@ bool readSettings(const QJsonObject& root, ProjectData& data, QString* error) {
         for (const auto& definition : resultMetrics)
             if (!readFlag(QString::fromUtf8(definition.key), settings.*definition.visibility)) return false;
 
-        QColor color;
+        ColorValue color;
         if (!colorValue.toString().isEmpty()) {
-            color = QColor(colorValue.toString());
+            color = readColor(colorValue.toString(), legacy);
             if (!color.isValid()) { setError(error, "项目标注颜色无效"); return false; }
         }
         settings.color = color;
@@ -104,7 +103,7 @@ bool readSettings(const QJsonObject& root, ProjectData& data, QString* error) {
     return true;
 }
 
-bool readSharedAnnotations(const QJsonObject& root, ProjectData& data, QString* error) {
+bool readSharedAnnotations(const QJsonObject& root, ProjectData& data, QString* error, LegacyColorResolver legacy) {
     const auto productNames = root.value("productNames");
     const auto annotations = root.value("annotations");
 
@@ -125,7 +124,7 @@ bool readSharedAnnotations(const QJsonObject& root, ProjectData& data, QString* 
         if (!value.isObject()) { setError(error, "标注记录无效"); return false; }
         const auto object = value.toObject();
         AnnotationRecord item;
-        if (!readAnnotationRecord(object, item, error)) return false;
+        if (!readAnnotationRecord(object, item, error, legacy)) return false;
         if (item.kind == AnnotationKind::UserNote || data.annotations.contains(item.id)) {
             setError(error, "共享标注类型无效或 ID 重复"); return false;
         }

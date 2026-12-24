@@ -3,9 +3,9 @@
 #include "editor/FlowsheetScene.h"
 #include "flowio/ProcessJson.h"
 #include "calculation/FlowsheetCalculationService.h"
-#include "persistence/ProjectJsonReader.h"
-#include "persistence/ProjectJsonWriter.h"
-#include "persistence/ProjectSerializationData.h"
+#include "adapters/CanvasTopologyBuilder.h"
+#include "projectio/ProjectCodec.h"
+#include <QColor>
 
 #include <QFile>
 #include <QSaveFile>
@@ -13,7 +13,7 @@
 namespace afs {
 namespace {
 
-constexpr qint64 kMaximumProjectBytes = 64 * 1024 * 1024;
+ColorValue legacyColor(const QString& text) { return QColor(text); }
 
 void setError(QString* destination, const QString& message) {
     if (destination) *destination = message;
@@ -24,7 +24,18 @@ void setError(QString* destination, const QString& message) {
 
 QByteArray ProjectSerializer::serialize(const FlowsheetScene& scene,
                                         const FlowsheetDocument& document) {
-    return ProjectJsonWriter::serialize(scene, document);
+    project_serialization::ProjectData data;
+    data.design = CanvasTopologyBuilder::capture(scene);
+    data.annotations = document.annotationRecords();
+    data.productNames = document.productNames();
+    data.components = document.components();
+    data.annotationTextSettings = document.annotationTextSettings();
+    data.exportStreamOrder = document.exportStreamOrder();
+    data.currentScenarioIndex = document.currentScenarioIndex();
+    data.scenarios = document.scenarios();
+    for (const auto& scenario : std::as_const(data.scenarios))
+        if (scenario.calculationResult) data.calculatedScenarioIds.insert(scenario.id);
+    return ProjectCodec::encode(data);
 }
 
 bool ProjectSerializer::isUnitRename(const QByteArray& before, const QByteArray& after,
@@ -56,7 +67,7 @@ bool ProjectSerializer::load(FlowsheetScene& scene, FlowsheetDocument& document,
     if (!file.open(QIODevice::ReadOnly)) {
         setError(errorMessage, QString("无法读取项目文件：%1").arg(file.errorString())); return false;
     }
-    if (file.size() > kMaximumProjectBytes) {
+    if (file.size() > ProjectCodec::MaximumBytes) {
         setError(errorMessage, "项目文件过大"); return false;
     }
     return deserialize(scene, document, file.readAll(), errorMessage);
@@ -64,11 +75,9 @@ bool ProjectSerializer::load(FlowsheetScene& scene, FlowsheetDocument& document,
 
 bool ProjectSerializer::deserialize(FlowsheetScene& scene, FlowsheetDocument& document,
                                     const QByteArray& contents, QString* errorMessage) {
-    if (contents.size() > kMaximumProjectBytes) {
-        setError(errorMessage, "项目快照过大"); return false;
-    }
     project_serialization::ProjectData data;
-    if (!ProjectJsonReader::parse(contents, data, errorMessage)) return false;
+    FlowsheetSnapshot snapshot;
+    if (!ProjectCodec::decode(contents, data, errorMessage, legacyColor, &snapshot)) return false;
 
     if (!scene.replaceDesign(data.design, errorMessage)) return false;
     document.replaceProjectData(data.annotations, data.productNames,
@@ -81,7 +90,7 @@ bool ProjectSerializer::deserialize(FlowsheetScene& scene, FlowsheetDocument& do
             if (!data.calculatedScenarioIds.contains(document.scenarios()[index].id)) continue;
             document.setCurrentScenario(index);
             document.setCalculationResult(
-                FlowsheetCalculationService::calculate(data.snapshot, document));
+                FlowsheetCalculationService::calculate(snapshot, document));
         }
         document.setCurrentScenario(requestedScenario);
     }
