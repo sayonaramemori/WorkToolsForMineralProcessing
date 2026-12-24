@@ -1,5 +1,6 @@
 #pragma once
 
+#include "process/UnitMovement.h"
 #include <QByteArray>
 #include <QString>
 
@@ -19,6 +20,8 @@ public:
     // Accept local history only if the complete serialized difference is a rename.
     static bool isUnitRename(const QByteArray& before, const QByteArray& after,
                              const QString& id, const QString& oldName, const QString& newName);
+    static std::optional<UnitMovement> unitMovement(
+        const QByteArray& before, const QByteArray& after);
     static bool load(FlowsheetScene& scene, FlowsheetDocument& document,
                      const QString& filePath, QString* errorMessage = nullptr);
     static bool deserialize(FlowsheetScene& scene, FlowsheetDocument& document,

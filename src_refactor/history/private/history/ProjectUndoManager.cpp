@@ -10,46 +10,27 @@
 
 namespace afs {
 
-class RenameUnitCommand final : public QUndoCommand {
+namespace {
+// The edit is already visible when the debounce timer pushes its command.
+template<class State>
+class AppliedCommand final : public QUndoCommand {
 public:
-    RenameUnitCommand(ProjectUndoManager& manager, UnitRename change,
-                      const QString& description)
-        : QUndoCommand(description), m_manager(manager), m_change(std::move(change)) {}
+    AppliedCommand(const QString& description, State before, State after,
+                   std::function<void(const State&)> apply)
+        : QUndoCommand(description), m_before(std::move(before)), m_after(std::move(after)),
+          m_apply(std::move(apply)) {}
 
-    void undo() override { m_manager.replayName(m_change.id, m_change.before); }
+    void undo() override { m_apply(m_before); }
     void redo() override {
-        if (!std::exchange(m_initialPush, false))
-            m_manager.replayName(m_change.id, m_change.after);
+        if (!std::exchange(m_initialPush, false)) m_apply(m_after);
     }
 
 private:
-    ProjectUndoManager& m_manager;
-    UnitRename m_change;
+    State m_before, m_after;
+    std::function<void(const State&)> m_apply;
     bool m_initialPush{true};
 };
-
-class SnapshotUndoCommand final : public QUndoCommand {
-public:
-    SnapshotUndoCommand(ProjectUndoManager& manager, QByteArray before,
-                        QByteArray after, QString description)
-        : QUndoCommand(std::move(description)), m_manager(manager),
-          m_before(std::move(before)), m_after(std::move(after)) {}
-
-    void undo() override { m_manager.restore(m_before); }
-    void redo() override {
-        if (m_initialPush) {
-            m_initialPush = false;
-            return;
-        }
-        m_manager.restore(m_after);
-    }
-
-private:
-    ProjectUndoManager& m_manager;
-    QByteArray m_before;
-    QByteArray m_after;
-    bool m_initialPush{true};
-};
+}
 
 ProjectUndoManager::ProjectUndoManager(
     FlowsheetScene& scene, FlowsheetDocument& document,
@@ -58,6 +39,9 @@ ProjectUndoManager::ProjectUndoManager(
     : QObject(parent), m_scene(scene), m_document(document),
       m_stack(new QUndoStack(this)), m_timer(new QTimer(this)),
       m_beforeRestore(std::move(beforeRestore)), m_afterRestore(std::move(afterRestore)) {
+    connect(&scene, &FlowsheetScene::unitsMoving, this, [this] {
+        if (!m_restoring) m_unitsMoved = true;
+    });
     m_stack->setUndoLimit(50);
     m_timer->setSingleShot(true);
     m_timer->setInterval(200);
@@ -67,6 +51,7 @@ ProjectUndoManager::ProjectUndoManager(
 void ProjectUndoManager::initialize() {
     m_timer->stop();
     const bool wasPending = std::exchange(m_pending, false);
+    m_unitsMoved = false;
     m_rename.reset();
     m_stack->clear();
     m_currentSnapshot = ProjectSerializer::serialize(m_scene, m_document);
@@ -96,6 +81,14 @@ void ProjectUndoManager::replayName(const QString& id, const QString& name) {
     if (!restored) emit restoreFailed(tr("找不到设备 %1").arg(id));
 }
 
+void ProjectUndoManager::replayMovement(const MovementState& state) {
+    m_restoring = true;
+    const bool restored = m_scene.applyMovement(state);
+    if (restored) m_currentSnapshot = ProjectSerializer::serialize(m_scene, m_document);
+    m_restoring = false;
+    if (!restored) emit restoreFailed(tr("移动涉及的设备或线路已不存在"));
+}
+
 void ProjectUndoManager::scheduleCheckpoint(const QString& description) {
     if (m_restoring || m_currentSnapshot.isEmpty()) return;
     if (!description.isEmpty()) m_pendingDescription = description;
@@ -110,6 +103,7 @@ void ProjectUndoManager::commitPending() {
     m_timer->stop();
     if (m_restoring || m_currentSnapshot.isEmpty()) return;
     const bool wasPending = std::exchange(m_pending, false);
+    const bool moved = std::exchange(m_unitsMoved, false);
     const auto rename = std::exchange(m_rename, std::nullopt);
     const QByteArray next = ProjectSerializer::serialize(m_scene, m_document);
     if (next == m_currentSnapshot) {
@@ -119,11 +113,19 @@ void ProjectUndoManager::commitPending() {
     }
     const QString description = m_pendingDescription.isEmpty()
         ? QStringLiteral("编辑项目") : m_pendingDescription;
-    if (rename && ProjectSerializer::isUnitRename(m_currentSnapshot, next, rename->id,
+    // A movement signal is only a hint. Mixed edits require a full snapshot.
+    auto movement = moved ? ProjectSerializer::unitMovement(m_currentSnapshot, next) : std::nullopt;
+    if (movement) {
+        m_stack->push(new AppliedCommand<MovementState>(description,
+            std::move(movement->before), std::move(movement->after),
+            [this](const MovementState& state) { replayMovement(state); }));
+    } else if (rename && ProjectSerializer::isUnitRename(m_currentSnapshot, next, rename->id,
                                                    rename->before, rename->after)) {
-        m_stack->push(new RenameUnitCommand(*this, *rename, description));
+        m_stack->push(new AppliedCommand<QString>(description, rename->before, rename->after,
+            [this, id = rename->id](const QString& name) { replayName(id, name); }));
     } else {
-        m_stack->push(new SnapshotUndoCommand(*this, m_currentSnapshot, next, description));
+        m_stack->push(new AppliedCommand<QByteArray>(description, m_currentSnapshot, next,
+            [this](const QByteArray& snapshot) { restore(snapshot); }));
     }
     m_currentSnapshot = next;
     m_pendingDescription.clear();

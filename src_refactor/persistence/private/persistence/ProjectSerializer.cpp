@@ -1,15 +1,13 @@
 #include "persistence/ProjectSerializer.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
+#include "flowio/ProcessJson.h"
 #include "calculation/FlowsheetCalculationService.h"
 #include "persistence/ProjectJsonReader.h"
 #include "persistence/ProjectJsonWriter.h"
 #include "persistence/ProjectSerializationData.h"
 
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QSaveFile>
 
 namespace afs {
@@ -31,19 +29,12 @@ QByteArray ProjectSerializer::serialize(const FlowsheetScene& scene,
 
 bool ProjectSerializer::isUnitRename(const QByteArray& before, const QByteArray& after,
                                      const QString& id, const QString& oldName, const QString& newName) {
-    auto root = QJsonDocument::fromJson(before).object();
-    auto units = root.value("units").toArray();
-    for (qsizetype i = 0; i < units.size(); ++i) {
-        auto unit = units.at(i).toObject();
-        if (unit.value("id").toString() != id) continue;
-        if (unit.value("displayName").toString() != oldName) return false;
-        if (newName.isEmpty()) unit.remove("displayName");
-        else unit.insert("displayName", newName);
-        units.replace(i, unit);
-        root.insert("units", units);
-        return QJsonDocument(root).toJson(QJsonDocument::Compact) == after;
-    }
-    return false;
+    return ProcessJson::isUnitRename(before, after, id, oldName, newName);
+}
+
+std::optional<UnitMovement> ProjectSerializer::unitMovement(
+    const QByteArray& before, const QByteArray& after) {
+    return ProcessJson::unitMovement(before, after);
 }
 
 bool ProjectSerializer::save(const FlowsheetScene& scene, const FlowsheetDocument& document,

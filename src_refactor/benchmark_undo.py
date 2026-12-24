@@ -15,6 +15,10 @@ cases += [(50, s, mode) for s in (1, 5) for mode in ('rename', 'calculated')]
 cases.append((47, 1, 'fixture'))
 
 
+move_cases = [(50, 5, 'move'), (50, 5, 'move-calculated'), (47, 1, 'move-fixture'),
+              (200, 5, 'move'), (500, 5, 'move')]
+
+
 def summarize(runs):
     samples = [step for run in runs for step in run['samples']]
     rss = [r['rssFullKiB'] - r['rssBeforeKiB'] for r in runs
@@ -38,12 +42,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repeats', type=int, default=1, help='Processes per case (48 edits each)')
     parser.add_argument('--output', type=Path, help='Save raw timings and memory readings as JSON')
+    parser.add_argument('--moves', action='store_true', help='Only benchmark moving connected units')
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error('--repeats must be positive')
     subprocess.run(['xmake', 'build', '-P', '.', 'undo_benchmark'], cwd=root, check=True)
     results = []
-    for units, scenarios, mode in cases:
+    for units, scenarios, mode in (move_cases if args.moves else cases):
         runs = []
         for _ in range(args.repeats):
             with TemporaryDirectory() as sandbox:

@@ -1,6 +1,8 @@
 #include "app/ProjectSession.h"
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/items/ProductLineItem.h"
+#include "graphics/items/MergeJunctionItem.h"
+#include "graphics/items/FeedJunctionItem.h"
 #include "persistence/ProjectSerializer.h"
 #include <QApplication>
 #include <QSignalSpy>
@@ -193,7 +195,110 @@ static void renameHistory() {
     CHECK(session.document.measurement("1:left").dryMass == 25);
 }
 
-static void renameWithResults() {
+static void movementHistory() {
+    ProjectSession session;
+    auto& scene = session.scene;
+    auto& history = session.project.history();
+    session.project.create();
+    CHECK(session.canvas.addEquipment("flotation", {500, 400}));
+    CHECK(session.canvas.addEquipment("flotation", {1200, 800}));
+    auto* a = findUnit(session, "1");
+    auto* b = findUnit(session, "2");
+    auto* c = findUnit(session, "3");
+    auto* line = a->products().at(1);
+    CHECK(scene.connectProduct(line, b->inputLine()));
+    auto* merge = scene.mergeProducts(a->products().first(), b->products().at(1));
+    CHECK(merge);
+    auto* feed = scene.connectMergedProduct(merge, a->inputLine());
+    CHECK(feed);
+    const auto stream = merge->outputStreamId();
+    line->setManualRouteY(230.25);
+    merge->setManualMergeY(700.5);
+    feed->setManualRouteX(stream, -360.25);
+    feed->setManualRouteY(stream, -180.5);
+    history.initialize();
+    const auto snapshot = [&] { return ProjectSerializer::serialize(scene, session.document); };
+    const auto before = snapshot();
+    QCoreApplication::processEvents();
+    QSignalSpy replacements(&scene, &FlowsheetScene::designAboutToBeReplaced);
+    QSignalSpy updates(&session.calculations, &CalculationController::stateChanged);
+    a->setSelected(true);
+    a->moveBy(30.5, -8.25);
+    b->moveBy(-2.25, 18.75);
+    CHECK(history.hasPending() && b->pos() == QPointF(528.25, 410.5));
+    CHECK(c->pos() == QPointF(1200, 800));
+    CHECK(line->manualRouteY() == 230.25 && merge->manualMergeY() == 711.0);
+    CHECK(feed->manualRouteXs().value(stream) == -332.0);
+    CHECK(feed->manualRouteYs().value(stream) == -170.0);
+    const auto after = snapshot();
+    QSignalSpy geometry(&scene, &FlowsheetScene::geometryChanged);
+    for (int i = 0; i < 3; ++i) {
+        history.undo();
+        CHECK(replacements.isEmpty() && history.isClean() && snapshot() == before);
+        CHECK(a->isSelected() && history.stack()->count() == 1);
+        history.redo();
+        CHECK(replacements.isEmpty() && !history.hasPending() && snapshot() == after);
+    }
+    QCoreApplication::processEvents();
+    CHECK(geometry.count() == 6 && updates.isEmpty());
+    CHECK(session.canvas.renameUnit("unit/1", "粗选"));
+    history.markClean();
+    CHECK(session.canvas.addEquipment("flotation", {1500, 200}));
+    history.undo();
+    CHECK(history.isClean() && replacements.count() == 1);
+    history.undo();
+    CHECK(snapshot() == after);
+    history.undo();
+    CHECK(snapshot() == before && replacements.count() == 1);
+    history.redo();
+    CHECK(snapshot() == after);
+    history.redo();
+    CHECK(history.isClean() && findUnit(session, "1")->unit().displayName == "粗选");
+
+    // A non-layout edit within the debounce window must stay in the snapshot.
+    const auto saved = snapshot();
+    findUnit(session, "1")->moveBy(30, 20);
+    session.document.setDryMass("1:left", 15);
+    const auto mixed = snapshot();
+    history.undo();
+    CHECK(history.isClean() && replacements.count() == 2 && snapshot() == saved);
+    history.redo();
+    CHECK(snapshot() == mixed);
+}
+
+static void singleAxisMovement() {
+    ProjectSession session;
+    session.project.create();
+    CHECK(session.canvas.addEquipment("flotation", {500, 400}));
+    auto& scene = session.scene;
+    auto& history = session.project.history();
+    auto* a = findUnit(session, "1");
+    auto* b = findUnit(session, "2");
+    auto* source = b->products().first();
+    auto* feed = scene.connectRecycle(source, a->inputLine());
+    CHECK(feed);
+    const auto id = source->streamId();
+    feed->setManualRouteX(id, 0);
+    history.initialize();
+    QSignalSpy replacements(&scene, &FlowsheetScene::designAboutToBeReplaced);
+    a->moveBy(-12, 0);
+    a->moveBy(12, 0);
+    history.commitPending();
+    CHECK(history.isClean() && history.stack()->count() == 0);
+    a->moveBy(-20, 0);
+    history.undo();
+    CHECK(replacements.isEmpty() && feed->manualRouteXs().contains(id));
+    CHECK(feed->manualRouteXs().value(id) == 0 && !feed->manualRouteYs().contains(id));
+    history.redo();
+    CHECK(replacements.isEmpty() && feed->manualRouteXs().value(id) == -20);
+    const auto before = ProjectSerializer::serialize(scene, session.document);
+    a->moveBy(10, 10);
+    feed->setManualRouteX(id, std::nullopt);
+    history.undo();
+    CHECK(replacements.count() == 1 && ProjectSerializer::serialize(scene, session.document) == before);
+}
+
+static void localEditsWithResults() {
     ProjectSession session;
     session.project.create();
     auto& doc = session.document;
@@ -209,10 +314,12 @@ static void renameWithResults() {
     QSignalSpy replacements(&session.scene, &FlowsheetScene::designAboutToBeReplaced);
     findUnit(session, "1")->setSelected(true);
     CHECK(session.canvas.renameUnit("unit/1", "粗选"));
-    for (int step = 0; step < 2; ++step) {
-        if (step == 0) history.undo();
+    history.commitPending();
+    findUnit(session, "1")->moveBy(10.5, 4.25);
+    for (int step = 0; step < 4; ++step) {
+        if (step < 2) history.undo();
         else history.redo();
-        CHECK(history.isClean() == (step == 0));
+        CHECK(history.isClean() == (step == 1));
         CHECK(changes.isEmpty() && replacements.isEmpty());
         CHECK(doc.scenarios().size() == 2);
         for (const auto& scenario : doc.scenarios()) {
@@ -226,7 +333,9 @@ static void renameWithResults() {
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     renameHistory();
-    renameWithResults();
+    localEditsWithResults();
+    movementHistory();
+    singleAxisMovement();
     selectionAndEditing();
     clipboardAndHistory();
     qInfo("Canvas controller checks passed");

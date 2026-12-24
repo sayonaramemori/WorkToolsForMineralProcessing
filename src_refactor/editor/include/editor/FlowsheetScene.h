@@ -9,6 +9,7 @@ class QGraphicsSceneMouseEvent;
 
 namespace afs {
 
+struct MovementState;
 class FlotationUnitItem;
 class FeedJunctionItem;
 class ProductLineItem;
@@ -58,6 +59,7 @@ public:
                                      const QString& id = {}) override;
     bool addProductToMerge(ProductLineItem* product, MergeJunctionItem* junction) override;
     bool splitMerge(MergeJunctionItem* junction);
+    bool applyMovement(const MovementState& state);
     void moveConnectedPeers(FlotationUnitItem* movedUnit, const QPointF& delta) override;
     void refreshConnections() override;
     void sourceWidthChanged(FlotationUnitItem* source, double oldWidth) override;
@@ -72,6 +74,7 @@ signals:
     void designAboutToBeReplaced();
     void unitsAboutToBeRemoved();
     void topologyChanged();
+    void unitsMoving();
     void geometryChanged();
 
 protected:
@@ -89,6 +92,7 @@ private:
                 const QPointF& delta = {});
     void projectConnections(const ProcessGraph& next);
     QString freeId(const QString& prefix, int start) const;
+    bool m_applyingMovement{false};
     bool m_movingComponent{false};
     bool m_dispatchingMouseMove{false};
     QSet<FlotationUnitItem*> m_groupMovedUnits;

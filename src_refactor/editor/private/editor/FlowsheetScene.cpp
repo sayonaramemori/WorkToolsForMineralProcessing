@@ -164,6 +164,7 @@ void FlowsheetScene::notifyRouteChanged() {
 }
 
 void FlowsheetScene::refreshConnections() {
+    if (m_applyingMovement) return;
     FlowsheetRoutingCoordinator::refreshPaths(*this);
     notifyRouteChanged();
 }

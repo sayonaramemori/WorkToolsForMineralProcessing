@@ -80,9 +80,10 @@ int main(int argc, char** argv) {
     const int units = args[1].toInt(), scenarios = args[2].toInt(), depth = args[4].toInt();
     const QString workload = args[3];
     CHECK(units > 0 && scenarios > 0);
-    const bool fixture = workload == "fixture";
-    const bool calculated = fixture || workload == "calculated";
-    CHECK(workload == "mixed" || workload == "rename" || calculated);
+    const bool fixture = workload == "fixture" || workload == "move-fixture";
+    const bool move = workload == "move" || workload == "move-calculated" || workload == "move-fixture";
+    const bool calculated = fixture || workload == "calculated" || workload == "move-calculated";
+    CHECK(workload == "mixed" || workload == "rename" || calculated || move);
     QTemporaryDir dir;
     CHECK(dir.isValid());
     ProjectSession session;
@@ -136,7 +137,7 @@ int main(int argc, char** argv) {
     // queued previews, validation serialization and hashing from timings.
     for (int i = 0; i < depth; ++i) {
         auto& step = steps[i];
-        const int operation = workload == "mixed" ? i % 4 : 2;
+        const int operation = workload == "mixed" ? i % 4 : (move ? 0 : 2);
         step.operation = QStringList{"move", "resize", "rename", "measure"}.at(operation);
         step.edit = milliseconds([&] {
             switch (operation) {

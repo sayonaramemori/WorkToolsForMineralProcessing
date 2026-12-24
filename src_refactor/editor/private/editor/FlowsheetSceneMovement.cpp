@@ -1,4 +1,5 @@
 #include "editor/FlowsheetScene.h"
+#include "process/UnitMovement.h"
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/items/FeedJunctionItem.h"
 #include "graphics/items/InputLineItem.h"
@@ -152,8 +153,50 @@ void FlowsheetScene::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
     m_groupMovedUnits.clear();
 }
 
+bool FlowsheetScene::applyMovement(const MovementState& state) {
+    QHash<QString, FlotationUnitItem*> units;
+    QHash<QString, MergeJunctionItem*> merges;
+    QHash<QString, FeedJunctionItem*> feeds;
+    for (auto* item : items()) {
+        if (auto* unit = dynamic_cast<FlotationUnitItem*>(item))
+            units.insert(unit->unit().id, unit);
+        else if (auto* merge = dynamic_cast<MergeJunctionItem*>(item))
+            merges.insert(merge->id(), merge);
+        else if (auto* feed = dynamic_cast<FeedJunctionItem*>(item))
+            feeds.insert(feed->id(), feed);
+    }
+    // Check every target before changing any live item.
+    for (auto it = state.positions.cbegin(); it != state.positions.cend(); ++it)
+        if (!units.contains(it.key())) return false;
+    for (auto it = state.mergeYs.cbegin(); it != state.mergeYs.cend(); ++it)
+        if (!merges.contains(it.key())) return false;
+    for (const auto& route : state.feedRoutes) {
+        auto* feed = feeds.value(route.feedId);
+        if (!feed || (route.x && !feed->manualRouteXs().contains(route.streamId))
+            || (route.y && !feed->manualRouteYs().contains(route.streamId))) return false;
+    }
+    {
+        // The command already contains all peers. Avoid translating them again
+        // or routing partially restored geometry on each ItemPositionHasChanged.
+        QScopedValueRollback moving(m_movingComponent, true);
+        QScopedValueRollback applying(m_applyingMovement, true);
+        for (auto it = state.positions.cbegin(); it != state.positions.cend(); ++it)
+            units.value(it.key())->setPos(it.value());
+        for (auto it = state.mergeYs.cbegin(); it != state.mergeYs.cend(); ++it)
+            merges.value(it.key())->setManualMergeY(it.value());
+        for (const auto& route : state.feedRoutes) {
+            auto* feed = feeds.value(route.feedId);
+            if (route.x) feed->setManualRouteX(route.streamId, route.x);
+            if (route.y) feed->setManualRouteY(route.streamId, route.y);
+        }
+    }
+    refreshConnections();
+    return true;
+}
+
 void FlowsheetScene::moveConnectedPeers(FlotationUnitItem* movedUnit, const QPointF& delta) {
     if (m_movingComponent || delta.isNull()) return;
+    emit unitsMoving();
     // QGraphicsView moves every selected item during one drag gesture.  Move
     // only unselected peers ourselves and translate routes once per component
     // in this mouse event. A zero-delay timer can span several mouse events,

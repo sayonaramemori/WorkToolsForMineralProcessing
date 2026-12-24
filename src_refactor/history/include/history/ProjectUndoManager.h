@@ -13,7 +13,7 @@ namespace afs {
 
 class FlowsheetDocument;
 class FlowsheetScene;
-class SnapshotUndoCommand;
+struct MovementState;
 
 class ProjectUndoManager final : public QObject {
     Q_OBJECT
@@ -48,8 +48,8 @@ signals:
     void restoreFailed(const QString& message);
 
 private:
-    friend class SnapshotUndoCommand;
-    friend class RenameUnitCommand;
+    bool m_unitsMoved{false};
+    void replayMovement(const MovementState& state);
     std::optional<UnitRename> m_rename;
     void replayName(const QString& id, const QString& name);
     FlowsheetScene& m_scene;
