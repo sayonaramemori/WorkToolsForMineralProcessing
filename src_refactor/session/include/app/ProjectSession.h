@@ -5,6 +5,7 @@
 #include "app/CanvasController.h"
 #include "app/CanvasClipboard.h"
 #include "app/ProjectController.h"
+#include "app/ScenarioController.h"
 #include "app/TerminalTableController.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
@@ -22,6 +23,7 @@ public:
     AnnotationManager annotations;
     TerminalTableController table;
     CalculationController calculations;
+    ScenarioController scenarios;
     ProjectController project;
     CanvasController canvas;
     CanvasClipboard clipboard;

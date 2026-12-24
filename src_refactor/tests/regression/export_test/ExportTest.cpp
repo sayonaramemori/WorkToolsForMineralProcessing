@@ -1,4 +1,5 @@
 #include "export/RasterExporter.h"
+#include "export/SceneExport.h"
 #include "export/SvgExporter.h"
 
 #include <QApplication>
@@ -39,7 +40,16 @@ int main(int argc, char** argv) {
     const QString jpgPath = directory.filePath("flowsheet.jpg");
     const QString svgPath = directory.filePath("flowsheet.svg");
 
-    if (!RasterExporter::exportScene(scene, pngPath, "png", 4.0)) return 2;
+    using Format = SceneExport::Format;
+    if (SceneExport::resolve("bad.xyz", Format::Svg)) return 11;
+    const auto jpeg = SceneExport::resolve("file.JPEG", Format::Svg);
+    if (!jpeg || jpeg->format != Format::Jpeg) return 12;
+    const auto request = SceneExport::resolve(directory.filePath("flowsheet"), Format::Png);
+    if (!request || request->path != pngPath) return 13;
+    scene.setBackgroundBrush(Qt::gray);
+    const auto original = scene.backgroundBrush();
+    if (request->write(scene, {}, 0) || scene.backgroundBrush() != original) return 14;
+    if (!request->write(scene, {}, 4) || scene.backgroundBrush() != original) return 2;
     if (!RasterExporter::exportScene(scene, jpgPath, "jpeg")) return 3;
     if (!SvgExporter::exportScene(scene, svgPath, "export test")) return 4;
 

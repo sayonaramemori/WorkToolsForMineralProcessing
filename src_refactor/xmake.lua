@@ -26,7 +26,7 @@ local layers = {
     {"export", "core", "document", "model"},
     {"preferences"},
     {"ui", "contracts", "core", "model"},
-    {"session", "adapters", "annotations", "clipboard", "controllers", "core", "document", "editor", "graphics", "history", "persistence"},
+    {"session", "adapters", "annotations", "clipboard", "controllers", "core", "document", "editor", "graphics", "history", "model", "persistence"},
     {"app", "adapters", "annotations", "calculation", "clipboard", "controllers", "core", "document", "editor", "export", "graphics", "history", "preferences", "session", "templates", "ui"},
 }
 for _, parts in ipairs(layers) do
@@ -84,6 +84,13 @@ target("equipment_test")
     add_frameworks("QtSvg")
     add_deps("app")
     add_files("tests/EquipmentTest.cpp")
+    set_targetdir("build/tests")
+
+target("scenario_controller_test")
+    set_default(false)
+    add_rules("qt.console")
+    add_deps("controllers")
+    add_files("tests/ScenarioControllerTest.cpp")
     set_targetdir("build/tests")
 
 target("history_target_test")

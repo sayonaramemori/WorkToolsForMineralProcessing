@@ -8,7 +8,7 @@
 
 namespace afs {
 QVector<StreamDescriptor> ExcelDataExporter::namedStreams(
-    const FlowsheetDocument& document, const FlowsheetSnapshot& snapshot) {
+    const FlowsheetDocument& document, const FlowsheetSnapshot& snapshot, Order order) {
     QHash<QString, StreamDescriptor> byId;
     for (auto stream : snapshot.reportStreams) {
         stream.displayName = document.productName(stream.streamId).simplified();
@@ -24,7 +24,8 @@ QVector<StreamDescriptor> ExcelDataExporter::namedStreams(
         if (found == byId.cend() || added.contains(id)) return;
         streams.append(found.value()); added.insert(id);
     };
-    for (const auto& id : document.exportStreamOrder()) append(id);
+    if (order == Order::Configured)
+        for (const auto& id : document.exportStreamOrder()) append(id);
     for (const auto& stream : snapshot.reportStreams) append(stream.streamId);
     return streams;
 }

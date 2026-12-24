@@ -4,7 +4,7 @@ namespace afs {
 
 ProjectSession::ProjectSession(QObject* parent)
     : QObject(parent), document(this), scene(this), annotations(scene, document, this),
-      table(document, this), calculations(document, this), project(*this),
+      table(document, this), calculations(document, this), scenarios(document), project(*this),
       canvas(scene, document, annotations, project, this),
       clipboard(scene, document, annotations, project.history()) {
     connect(&scene, &FlowsheetScene::designAboutToBeReplaced,

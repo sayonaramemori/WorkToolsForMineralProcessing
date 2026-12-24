@@ -1,9 +1,8 @@
 #include "app/CanvasController.h"
 #include "app/MainWindow.h"
-#include "adapters/CanvasTopologyBuilder.h"
+#include "app/ProjectController.h"
 #include "document/FlowsheetDocument.h"
 #include "editor/CanvasView.h"
-#include "editor/FlowsheetScene.h"
 #include "calculation/CalculationDiagnostics.h"
 #include "ui/CalculationIssuesDock.h"
 #include "ui/TerminalProductDock.h"
@@ -14,7 +13,7 @@ void MainWindow::refreshCalculationIssues(bool reveal) {
     if (!m_issuesDock) return;
     const auto* result = m_document->calculationResult();
     if (!result) { m_issuesDock->setEntries({}, "输入或流程已改变，点击检查流程重新查看问题。"); return; }
-    const auto entries = CalculationDiagnostics::build(CanvasTopologyBuilder::build(*static_cast<FlowsheetScene*>(m_scene)), *m_document, *result);
+    const auto entries = CalculationDiagnostics::build(m_project->snapshot(), *m_document, *result);
     m_issuesDock->setEntries(entries, entries.isEmpty() ? "未发现计算问题。" : QString("%1 · %2 项问题；单击定位画布，双击切到表格输入。").arg(m_document->currentScenarioName()).arg(entries.size()));
     if (reveal && !entries.isEmpty()) m_workspaceSidebar->showPanel("issues");
 }

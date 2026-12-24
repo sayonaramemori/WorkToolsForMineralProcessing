@@ -1,14 +1,11 @@
 #include "app/MainWindow.h"
-#include "adapters/CanvasTopologyBuilder.h"
+#include "app/ProjectController.h"
 #include "document/FlowsheetDocument.h"
-#include "editor/FlowsheetScene.h"
 #include "export/ExcelDataExporter.h"
-#include "export/RasterExporter.h"
-#include "export/SvgExporter.h"
+#include "export/SceneExport.h"
 #include "ui/StreamOrderDialog.h"
 
 #include <QFileDialog>
-#include <QFileInfo>
 #include <QGraphicsScene>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -25,14 +22,16 @@ void MainWindow::exportScene() {
         "flotation-flowsheet", QStringList{svgFilter, pngFilter, jpegFilter}.join(";;"),
         &selectedFilter);
     if (path.isEmpty()) return;
-    QString suffix = QFileInfo(path).suffix().toLower();
-    if (suffix.isEmpty()) {
-        suffix = selectedFilter == pngFilter ? "png"
-            : selectedFilter == jpegFilter ? "jpg" : "svg";
-        path += "." + suffix;
+    using Format = SceneExport::Format;
+    const auto fallback = selectedFilter == pngFilter ? Format::Png
+        : selectedFilter == jpegFilter ? Format::Jpeg : Format::Svg;
+    const auto request = SceneExport::resolve(path, fallback);
+    if (!request) {
+        statusBar()->showMessage(tr("导出失败，请检查文件格式和保存路径"), 8000);
+        return;
     }
     qreal rasterScale = 1.0;
-    if (suffix == "png" || suffix == "jpg" || suffix == "jpeg") {
+    if (request->format != Format::Svg) {
         const QStringList qualities{tr("标准（1×）"), tr("高清（2×，推荐）"),
                                     tr("超清（3×）"), tr("超清（4×）")};
         bool accepted = false;
@@ -45,23 +44,14 @@ void MainWindow::exportScene() {
     }
     const bool screenWasDark = m_darkTheme;
     if (screenWasDark) applyTheme(false, false);
-    const QBrush screenBackground = m_scene->backgroundBrush();
-    m_scene->setBackgroundBrush(Qt::white);
-    bool exported = false;
-    if (suffix == "svg")
-        exported = SvgExporter::exportScene(*m_scene, path, tr("浮选工艺流程图"));
-    else if (suffix == "png")
-        exported = RasterExporter::exportScene(*m_scene, path, "png", rasterScale);
-    else if (suffix == "jpg" || suffix == "jpeg")
-        exported = RasterExporter::exportScene(*m_scene, path, "jpeg", rasterScale);
-    m_scene->setBackgroundBrush(screenBackground);
+    const bool exported = request->write(*m_scene, tr("浮选工艺流程图"), rasterScale);
     if (screenWasDark) applyTheme(true, false);
-    statusBar()->showMessage(exported ? tr("已导出：%1").arg(path)
+    statusBar()->showMessage(exported ? tr("已导出：%1").arg(request->path)
                                       : tr("导出失败，请检查文件格式和保存路径"), 8000);
 }
 
 void MainWindow::exportExcelData() {
-    const auto snapshot = CanvasTopologyBuilder::build(*static_cast<FlowsheetScene*>(m_scene));
+    const auto snapshot = m_project->snapshot();
     if (ExcelDataExporter::namedStreams(*m_document, snapshot).isEmpty()) {
         QMessageBox::information(this, tr("导出 Excel"),
             tr("当前流程没有已命名的产品，请先在右侧表格填写产品名称。"));
@@ -79,23 +69,16 @@ void MainWindow::exportExcelData() {
 }
 
 void MainWindow::editExcelExportOrder() {
-    const auto snapshot = CanvasTopologyBuilder::build(*static_cast<FlowsheetScene*>(m_scene));
+    const auto snapshot = m_project->snapshot();
     const auto streams = ExcelDataExporter::namedStreams(*m_document, snapshot);
     if (streams.isEmpty()) {
         QMessageBox::information(this, tr("Excel 导出顺序"),
             tr("当前流程没有已命名的产品，请先在右侧表格填写产品名称。"));
         return;
     }
-    QVector<StreamOrderEntry> ordered;
-    for (const auto& stream : streams) ordered.append({stream.streamId, stream.displayName});
-    auto order = editStreamOrderDialog(this, ordered, [this, snapshot] {
-        QVector<StreamOrderEntry> entries;
-        for (const auto& stream : snapshot.reportStreams) {
-            const auto name = m_document->productName(stream.streamId).simplified();
-            if (!name.isEmpty()) entries.append({stream.streamId, name});
-        }
-        return entries;
-    });
+    const auto flowOrder = ExcelDataExporter::namedStreams(
+        *m_document, snapshot, ExcelDataExporter::Order::Flow);
+    auto order = editStreamOrderDialog(this, streams, flowOrder);
     if (!order) return;
     m_document->setExportStreamOrder(std::move(*order));
     statusBar()->showMessage(tr("Excel 导出顺序已更新"), 3000);

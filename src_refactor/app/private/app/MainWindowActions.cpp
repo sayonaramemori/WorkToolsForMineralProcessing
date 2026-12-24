@@ -1,5 +1,5 @@
 #include "app/MainWindow.h"
-#include "document/FlowsheetDocument.h"
+#include "app/ProjectSession.h"
 #include "ui/WorkspacePanelSelector.h"
 #include <QAction>
 #include <QComboBox>
@@ -54,7 +54,7 @@ MainWindow::UndoActions MainWindow::createToolbar() {
     toolbar->addWidget(m_scenarioCombo);
     connect(m_scenarioCombo, qOverload<int>(&QComboBox::currentIndexChanged),
             this, [this](int index) {
-                if (index >= 0) m_document->setCurrentScenario(index);
+                m_session->scenarios.select(index);
             });
     auto* scenarioMenu = new QMenu(tr("方案设置"), toolbar);
     auto* addScenarioAction = scenarioMenu->addAction(tr("新增方案"));

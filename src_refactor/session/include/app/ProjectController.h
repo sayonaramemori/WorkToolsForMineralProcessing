@@ -2,6 +2,7 @@
 
 #include "app/SceneHistoryTarget.h"
 #include "history/ProjectUndoManager.h"
+#include "document/FlowsheetSnapshot.h"
 #include <QPointF>
 
 namespace afs {
@@ -17,6 +18,7 @@ public:
     const QString& path() const { return m_path; }
     bool isDirty() const { return m_path.isEmpty() || !m_history.isClean(); }
     bool needsSavePrompt();
+    FlowsheetSnapshot snapshot() const;
     ProjectUndoManager& history() { return m_history; }
 
 signals:

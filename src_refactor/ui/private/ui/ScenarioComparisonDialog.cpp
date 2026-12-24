@@ -16,13 +16,13 @@
 namespace afs {
 
 ScenarioComparisonDialog::ScenarioComparisonDialog(
-    ComparisonState state, const QVector<StreamDescriptor>& streams, QWidget* parent)
+    ComparisonState state, QWidget* parent)
     : QDialog(parent) {
     setWindowTitle(tr("试验方案对比"));
     resize(760, 430);
     auto* layout = new QVBoxLayout(this);
     auto* selector = new QComboBox(this);
-    for (const auto& product : streams) {
+    for (const auto& product : state.streams) {
         const QString productName = state.names.value(product.streamId).simplified();
         const QString label = productName.isEmpty()
             ? product.displayName

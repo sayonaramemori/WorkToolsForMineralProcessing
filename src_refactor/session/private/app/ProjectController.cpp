@@ -38,11 +38,15 @@ void ProjectController::checkpoint(const QString& description) {
     if (!m_replacing) m_history.scheduleCheckpoint(description);
 }
 
+FlowsheetSnapshot ProjectController::snapshot() const {
+    return CanvasTopologyBuilder::build(m_session.scene);
+}
+
 void ProjectController::refreshStreams(bool labelsOnly) {
-    auto snapshot = CanvasTopologyBuilder::build(m_session.scene);
-    m_session.table.setStreams(snapshot.reportStreams);
+    auto flow = snapshot();
+    m_session.table.setStreams(flow.reportStreams);
     using Change = CalculationController::Change;
-    m_session.calculations.setSnapshot(std::move(snapshot), labelsOnly ? Change::LabelsOnly : Change::Inputs);
+    m_session.calculations.setSnapshot(std::move(flow), labelsOnly ? Change::LabelsOnly : Change::Inputs);
     emit streamsChanged();
 }
 

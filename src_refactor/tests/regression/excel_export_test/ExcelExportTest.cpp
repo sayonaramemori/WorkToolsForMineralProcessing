@@ -133,6 +133,9 @@ void testExport(const QString& directory) {
     require(sheet.rows == 5 && sheet.cells.value("B2") == "尾矿" && sheet.cells.value("B3") == "总入料",
             "Clearing a name did not remove its export row");
     const auto named = ExcelDataExporter::namedStreams(document, snapshot);
+    const auto flow = ExcelDataExporter::namedStreams(document, snapshot, ExcelDataExporter::Order::Flow);
+    require(flow.size() == named.size() && flow.first().streamId == "1:feed"
+        && flow.first().displayName == "总入料", "Reset did not restore named streams in flow order");
     require(named.size() == 3 && named.front().displayName == "尾矿"
         && snapshot.reportStreams.front().displayName == "合计（单元 1 入料）",
         "Export selection changed topology descriptions or used a default name");
