@@ -20,7 +20,8 @@ ProcessDesign CanvasTopologyBuilder::capture(const FlowsheetScene& scene) {
             for (auto* product : unit->products()) {
                 if (auto length = product->terminalLengthOverride())
                     layout.terminalLengths.insert(product->streamId().section(':', 1), *length);
-                if (auto y = product->manualRouteY()) design.layout.routes[product->streamId()].y = y;
+                if (product->targetUnit() && product->manualRouteY())
+                    design.layout.routes[product->streamId()].y = product->manualRouteY();
             }
         } else if (auto* merge = dynamic_cast<MergeJunctionItem*>(item)) {
             if (auto y = merge->manualMergeY()) design.layout.mergeYs.insert(merge->id(), *y);
@@ -31,6 +32,7 @@ ProcessDesign CanvasTopologyBuilder::capture(const FlowsheetScene& scene) {
                 if (x != feed->manualRouteXs().cend()) design.layout.routes[id].x = *x;
                 if (y != feed->manualRouteYs().cend()) design.layout.routes[id].y = *y;
             };
+            if (feed->hasProcessSource()) save(feed->processStreamId());
             for (auto* p : feed->recycleProducts()) save(p->streamId());
             for (auto* m : feed->recycleMerges()) save(m->outputStreamId());
         }

@@ -75,7 +75,12 @@ void ProcessJson::write(const ProcessDesign& design, QJsonObject& root) {
         }
         QJsonObject object{{"id", feed.id}, {"sources", sources}, {"targetUnit", feed.targetUnitId},
                            {"hasExternalFeed", feed.hasExternalFeed}};
-        if (!feed.processStream.isEmpty()) writeSource(object, feed.processStream, true);
+        if (!feed.processStream.isEmpty()) {
+            writeSource(object, feed.processStream, true);
+            const auto route = layout.routes.value(feed.processStream);
+            if (route.x) object.insert("processRouteX", *route.x);
+            if (route.y) object.insert("processRouteY", *route.y);
+        }
         feedArray.append(object);
     }
     root.insert("units", unitArray);

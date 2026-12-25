@@ -20,6 +20,31 @@ QPointF FeedJunctionItem::processSourceAnchor() const {
                             : m_processMerge->mergePosition();
 }
 
+void FeedJunctionItem::appendProcessPath() {
+    const auto id = processStreamId();
+    const auto start = processSourceAnchor();
+    // Preserve the original L-shaped run until a handle moves. The first
+    // bend leaves a short vertical stem at the equipment or merge outlet.
+    const double x = m_manualRouteXs.value(id, start.x());
+    const double y = m_manualRouteYs.value(id, m_junctionPosition.y());
+    const double stem = start.y() + std::clamp((y - start.y()) / 3.0, -24.0, 24.0);
+    QPainterPath branch(start);
+    if (x != start.x()) {
+        branch.lineTo(start.x(), stem);
+        branch.lineTo(x, stem);
+    }
+    branch.lineTo(x, y);
+    branch.lineTo(m_junctionPosition.x(), y);
+    branch.lineTo(m_junctionPosition);
+    m_sourcePaths.insert(id, branch);
+    m_linePath.addPath(branch);
+    const double top = x == start.x() ? start.y() : stem;
+    m_processAnnotationAnchor = {x, (top + y) / 2};
+    m_sourceAnnotationAnchors.insert(id, m_processAnnotationAnchor);
+    m_verticalHandles.insert(id, m_processAnnotationAnchor);
+    m_horizontalHandles.insert(id, {(x + m_junctionPosition.x()) / 2, y});
+}
+
 void FeedJunctionItem::appendSourcePath(QPainterPath& path, const QString& streamId,
                                         const QPointF& start, const QPointF& end,
                                         bool routeLeft, int routeIndex, int entryIndex) {
@@ -125,24 +150,9 @@ void FeedJunctionItem::updatePath() {
         appendSourcePath(m_linePath, merge->outputStreamId(), merge->mergePosition(), end, left,
                          left ? leftIndex++ : rightIndex++, entryIndex++);
     }
-    if (hasExternalFeed()) {
-        m_processAnnotationAnchor = QPointF();
-        m_commonPath.moveTo(freshFeedStart);
-    } else if (hasProcessSource()) {
-        const QPointF processStart = processSourceAnchor();
-        m_processAnnotationAnchor = QPointF(
-            processStart.x(), (processStart.y() + m_junctionPosition.y()) / 2.0);
-        m_commonPath.moveTo(processStart);
-        m_commonPath.lineTo(processStart.x(), m_junctionPosition.y());
-        m_commonPath.lineTo(m_junctionPosition);
-        m_commonPath.moveTo(m_junctionPosition);
-    } else {
-        // Several source branches can jointly feed a unit without either a
-        // designated process source or fresh external feed.  The branches
-        // already terminate at this junction; only draw its common outlet.
-        m_processAnnotationAnchor = QPointF();
-        m_commonPath.moveTo(m_junctionPosition);
-    }
+    m_processAnnotationAnchor = {};
+    if (hasProcessSource()) appendProcessPath();
+    m_commonPath.moveTo(hasExternalFeed() ? freshFeedStart : m_junctionPosition);
     m_commonPath.lineTo(targetTop);
     m_linePath.addPath(m_commonPath);
 

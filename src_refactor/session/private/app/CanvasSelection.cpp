@@ -9,6 +9,14 @@
 #include <QScopedValueRollback>
 
 namespace afs {
+namespace {
+FeedJunctionItem* feedForStream(QGraphicsItem* item) {
+    if (auto* product = dynamic_cast<ProductLineItem*>(item)) return product->feedJunction();
+    if (auto* merge = dynamic_cast<MergeJunctionItem*>(item)) return merge->feedJunction();
+    return nullptr;
+}
+}
+
 SelectedUnits CanvasController::selectedUnits() const {
     SelectedUnits result;
     for (auto* item : m_scene.selectedItems()) {
@@ -43,6 +51,8 @@ std::optional<QPointF> CanvasController::selectStream(const QString& stream) {
     // Row navigation must preserve the table filter throughout the click.
     const QScopedValueRollback guard(m_syncing, true);
     m_scene.clearSelection();
+    if (auto* feed = feedForStream(item); feed && feed->selectSourceStream(stream))
+        return feed->sourceAnnotationAnchor(stream);
     item->setSelected(true);
     return item->sceneBoundingRect().center();
 }
@@ -55,14 +65,11 @@ std::optional<QPointF> CanvasController::locateIssue(const QString& object, cons
         if (unit && unit->unit().id == object) { item = unit; break; }
     }
     if (!item) return {};
-    FeedJunctionItem* branchOwner = nullptr;
+    auto* branchOwner = feedForStream(item);
     auto anchor = item->sceneBoundingRect().center();
     if (auto* product = dynamic_cast<ProductLineItem*>(item)) {
         anchor = product->sourceAnchorScenePosition();
-        if (auto* feed = product->feedJunction()) {
-            item = branchOwner = feed;
-            anchor = feed->sourceAnnotationAnchor(streamId);
-        } else if (auto* merge = product->mergeJunction()) item = merge;
+        if (auto* merge = product->mergeJunction()) item = merge;
     }
     if (auto* input = dynamic_cast<InputLineItem*>(item); input && !input->isVisible()) {
         item = input->unit();
@@ -70,8 +77,9 @@ std::optional<QPointF> CanvasController::locateIssue(const QString& object, cons
     }
     const QScopedValueRollback guard(m_syncing, true);
     m_scene.clearSelection();
+    if (branchOwner && branchOwner->selectSourceStream(streamId))
+        return branchOwner->sourceAnnotationAnchor(streamId);
     item->setSelected(true);
-    if (branchOwner) branchOwner->selectSourceStream(streamId);
     return anchor;
 }
 } // namespace afs

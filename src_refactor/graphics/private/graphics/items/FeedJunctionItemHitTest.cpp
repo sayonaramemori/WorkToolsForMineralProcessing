@@ -16,17 +16,11 @@ QString FeedJunctionItem::streamAtScenePosition(const QPointF& position) const {
     for (auto it = m_sourcePaths.cbegin(); it != m_sourcePaths.cend(); ++it)
         if (hit(it.value()) || m_sourceArrowPaths.value(it.key()).contains(point)) matches.insert(it.key());
 
-    QPainterPath process;
-    QString processId;
     if (hasExternalFeed()) {
-        process.moveTo(m_targetUnit->inputLine()->startScenePosition());
-        process.lineTo(m_junctionPosition); processId = externalFeedStreamId();
-    } else if (hasProcessSource()) {
-        const auto start = processSourceAnchor();
-        process.moveTo(start); process.lineTo(start.x(), m_junctionPosition.y()); process.lineTo(m_junctionPosition);
-        processId = m_processProduct ? m_processProduct->streamId() : m_processMerge->outputStreamId();
+        QPainterPath external(m_targetUnit->inputLine()->startScenePosition());
+        external.lineTo(m_junctionPosition);
+        if (hit(external)) matches.insert(externalFeedStreamId());
     }
-    if (!processId.isEmpty() && hit(process)) matches.insert(processId);
     QPainterPath output(m_junctionPosition); output.lineTo(m_targetUnit->inputAnchorScenePosition());
     if (hit(output) || m_arrowPath.contains(point)) matches.insert(outputStreamId());
     // Shared segments and crossing points do not identify one stream.

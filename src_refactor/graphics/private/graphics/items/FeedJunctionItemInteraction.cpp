@@ -1,10 +1,8 @@
 #include "graphics/items/FeedJunctionItem.h"
-#include "graphics/FlotationGeometry.h"
 #include "graphics/CanvasInteraction.h"
 #include <QGraphicsSceneMouseEvent>
 #include <QKeyEvent>
 #include <QLineF>
-#include <QPainterPathStroker>
 #include <cmath>
 
 namespace afs {
@@ -17,38 +15,31 @@ void FeedJunctionItem::mousePressEvent(QGraphicsSceneMouseEvent* event) {
     QString closest;
     EditingAxis axis = EditingAxis::None;
     double distance = 14.0;
+    const auto closer = [&](double candidate, const QString& id) {
+        return candidate < distance || (candidate == distance && id == m_selectedStreamId);
+    };
     for (auto it = m_verticalHandles.cbegin(); it != m_verticalHandles.cend(); ++it) {
         const double verticalDistance = QLineF(event->scenePos(), it.value()).length();
-        if (verticalDistance <= distance) {
+        if (closer(verticalDistance, it.key())) {
             distance = verticalDistance; closest = it.key(); axis = EditingAxis::Horizontal;
         }
-        const double horizontalDistance = QLineF(
-            event->scenePos(), m_horizontalHandles.value(it.key())).length();
-        if (horizontalDistance <= distance) {
+        const auto horizontal = m_horizontalHandles.value(it.key());
+        if (horizontal.x() == m_junctionPosition.x()) continue;
+        const double horizontalDistance = QLineF(event->scenePos(), horizontal).length();
+        if (closer(horizontalDistance, it.key())) {
             distance = horizontalDistance; closest = it.key(); axis = EditingAxis::Vertical;
         }
     }
     if (closest.isEmpty()) {
-        QPainterPathStroker stroker;
-        stroker.setWidth(FlotationGeometry::RouteHitWidth);
-        for (auto it = m_sourcePaths.cbegin(); it != m_sourcePaths.cend(); ++it) {
-            if (stroker.createStroke(it.value()).contains(event->scenePos())) {
-                closest = it.key(); break;
-            }
-        }
+        const auto id = streamAtScenePosition(event->scenePos());
+        if (m_sourcePaths.contains(id)) closest = id;
     }
     if (!closest.isEmpty()) {
         if (!(event->modifiers() & Qt::ControlModifier)) scene()->clearSelection();
-        setSelected(true);
-        setFocus();
         selectSourceStream(closest);
         selectAnnotationStreamAt(event->scenePos());
         m_editingStreamId = axis == EditingAxis::None ? QString{} : closest;
         m_editingAxis = axis;
-        if (axis == EditingAxis::Horizontal && !m_manualRouteXs.contains(closest))
-            m_manualRouteXs.insert(closest, m_verticalHandles.value(closest).x());
-        if (axis == EditingAxis::Vertical && !m_manualRouteYs.contains(closest))
-            m_manualRouteYs.insert(closest, m_horizontalHandles.value(closest).y());
         update();
         event->accept();
         return;

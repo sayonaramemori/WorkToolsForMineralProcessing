@@ -240,6 +240,13 @@ bool ProcessJson::read(const QJsonObject& root, ProcessDesign& result, QString* 
                 setError(error, "正常产品来源不能引用合流输出"); return false;
             }
         }
+        if (object.contains("processRouteX") || object.contains("processRouteY")) {
+            bool valid = !item.processStream.isEmpty();
+            const auto x = readOptionalNumber(object, "processRouteX", valid);
+            const auto y = readOptionalNumber(object, "processRouteY", valid);
+            if (!valid) { setError(error, "主入料路线无效"); return false; }
+            data.layout.routes[item.processStream] = {x, y};
+        }
         const auto externalFeed = object.value("hasExternalFeed");
         if (!externalFeed.isBool()) {
             setError(error, "入料汇合的外部入料标记无效"); return false;

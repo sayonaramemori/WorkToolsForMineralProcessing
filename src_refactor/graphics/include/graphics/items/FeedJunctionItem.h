@@ -38,6 +38,10 @@ public:
     bool removeRecycleMerge(MergeJunctionItem* merge);
     [[nodiscard]] ProductLineItem* processProduct() const { return m_processProduct; }
     [[nodiscard]] MergeJunctionItem* processMerge() const { return m_processMerge; }
+    [[nodiscard]] QString processStreamId() const;
+    [[nodiscard]] QPointF routeCorner(const QString& id) const {
+        return {m_verticalHandles.value(id).x(), m_horizontalHandles.value(id).y()};
+    }
     void clearProcessSource();
     [[nodiscard]] bool hasProcessSource() const {
         return m_processProduct || m_processMerge;
@@ -110,6 +114,8 @@ private:
     EditingAxis m_editingAxis{EditingAxis::None};
 
     [[nodiscard]] QPointF processSourceAnchor() const;
+    void forgetSource(const QString& id);
+    void appendProcessPath();
     void appendSourcePath(QPainterPath& path, const QString& streamId, const QPointF& start,
                           const QPointF& end, bool routeLeft, int routeIndex, int entryIndex);
 };

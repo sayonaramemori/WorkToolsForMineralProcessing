@@ -52,21 +52,20 @@ bool FeedJunctionItem::addRecycleMerge(MergeJunctionItem* merge) {
 
 bool FeedJunctionItem::removeRecycleProduct(ProductLineItem* product) {
     if (!product || !m_recycleProducts.removeOne(product)) return false;
-    const QString streamId = product->streamId();
-    m_manualRouteXs.remove(streamId);
-    m_manualRouteYs.remove(streamId);
-    if (m_selectedStreamId == streamId) m_selectedStreamId.clear();
-    if (m_editingStreamId == streamId) {
-        m_editingStreamId.clear();
-        m_editingAxis = EditingAxis::None;
-    }
+    forgetSource(product->streamId());
     updatePath();
     return true;
 }
 
 bool FeedJunctionItem::removeRecycleMerge(MergeJunctionItem* merge) {
     if (!merge || !m_recycleMerges.removeOne(merge)) return false;
-    const QString streamId = merge->outputStreamId();
+    forgetSource(merge->outputStreamId());
+    updatePath();
+    return true;
+}
+
+void FeedJunctionItem::forgetSource(const QString& streamId) {
+    if (m_selectedAnnotationStreamId == streamId) m_selectedAnnotationStreamId.clear();
     m_manualRouteXs.remove(streamId);
     m_manualRouteYs.remove(streamId);
     if (m_selectedStreamId == streamId) m_selectedStreamId.clear();
@@ -74,8 +73,11 @@ bool FeedJunctionItem::removeRecycleMerge(MergeJunctionItem* merge) {
         m_editingStreamId.clear();
         m_editingAxis = EditingAxis::None;
     }
-    updatePath();
-    return true;
+}
+
+QString FeedJunctionItem::processStreamId() const {
+    if (m_processProduct) return m_processProduct->streamId();
+    return m_processMerge ? m_processMerge->outputStreamId() : QString{};
 }
 
 bool FeedJunctionItem::selectSourceStream(const QString& streamId) {
@@ -89,6 +91,7 @@ bool FeedJunctionItem::selectSourceStream(const QString& streamId) {
 }
 
 void FeedJunctionItem::clearProcessSource() {
+    forgetSource(processStreamId());
     m_processProduct = nullptr;
     m_processMerge = nullptr;
     m_hasExternalFeed = true;
@@ -146,7 +149,9 @@ void FeedJunctionItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*,
         for (auto it = m_verticalHandles.cbegin(); it != m_verticalHandles.cend(); ++it) {
             painter->drawRect(QRectF(it.value() - QPointF(4, 4), QSizeF(8, 8)));
             const QPointF horizontal = m_horizontalHandles.value(it.key());
-            painter->drawRect(QRectF(horizontal - QPointF(4, 4), QSizeF(8, 8)));
+            // An aligned feed has no horizontal run yet. Keep the junction visible.
+            if (horizontal.x() != m_junctionPosition.x())
+                painter->drawRect(QRectF(horizontal - QPointF(4, 4), QSizeF(8, 8)));
         }
     }
 }

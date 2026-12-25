@@ -66,15 +66,23 @@ std::optional<UnitMovement> ProcessJson::unitMovement(
     };
     const auto feed = [&](QJsonObject& old, QJsonObject& next) {
         const auto id = old.value("id").toString();
-        return compareArray(old, next, "sources", [&](QJsonObject& source, QJsonObject& target) {
-            auto stream = source.value("source").toString();
-            if (source.value("type") == "merge") stream += ":output";
-            const auto x = takeCoordinate(source, "routeX"), y = takeCoordinate(source, "routeY");
-            const auto nx = takeCoordinate(target, "routeX"), ny = takeCoordinate(target, "routeY");
+        const auto route = [&](QJsonObject& source, QJsonObject& target, bool primary) {
+            auto stream = source.value(primary ? "processSource" : "source").toString();
+            if (source.value(primary ? "processSourceType" : "type") == "merge") stream += ":output";
+            const auto xKey = primary ? "processRouteX" : "routeX";
+            const auto yKey = primary ? "processRouteY" : "routeY";
+            const auto x = takeCoordinate(source, xKey), y = takeCoordinate(source, yKey);
+            const auto nx = takeCoordinate(target, xKey), ny = takeCoordinate(target, yKey);
             if (x.has_value() != nx.has_value() || y.has_value() != ny.has_value()) return false;
-            move.before.feedRoutes.append({id, stream, x, y});
-            move.after.feedRoutes.append({id, stream, nx, ny});
+            if (x != nx || y != ny) {
+                move.before.feedRoutes.append({id, stream, x, y});
+                move.after.feedRoutes.append({id, stream, nx, ny});
+            }
             return true;
+        };
+        if (!route(old, next, true)) return false;
+        return compareArray(old, next, "sources", [&](QJsonObject& source, QJsonObject& target) {
+            return route(source, target, false);
         });
     };
     if (!compareArray(a, b, "units", unit) || move.before.positions.isEmpty()

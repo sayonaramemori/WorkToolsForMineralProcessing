@@ -158,12 +158,13 @@ bool FlowsheetScene::replaceDesign(const ProcessDesign& design, QString* error) 
         for (auto* p : item->products()) {
             const auto key = p->streamId().section(':', 1);
             if (lengths.contains(key)) p->setTerminalLength(lengths.value(key));
-            p->setManualRouteY(design.layout.routes.value(p->streamId()).y);
         }
     }
     staging.projectConnections(design.graph);
     for (auto* item : staging.items()) {
-        if (auto* m = dynamic_cast<MergeJunctionItem*>(item)) {
+        if (auto* p = dynamic_cast<ProductLineItem*>(item); p && p->targetUnit()) {
+            p->setManualRouteY(design.layout.routes.value(p->streamId()).y);
+        } else if (auto* m = dynamic_cast<MergeJunctionItem*>(item)) {
             if (design.layout.mergeYs.contains(m->id())) m->setManualMergeY(design.layout.mergeYs.value(m->id()));
         } else if (auto* f = dynamic_cast<FeedJunctionItem*>(item)) {
             const auto apply = [&](const QString& id) {
@@ -171,6 +172,7 @@ bool FlowsheetScene::replaceDesign(const ProcessDesign& design, QString* error) 
                 if (route.x) f->setManualRouteX(id, route.x);
                 if (route.y) f->setManualRouteY(id, route.y);
             };
+            if (f->hasProcessSource()) apply(f->processStreamId());
             for (auto* p : f->recycleProducts()) apply(p->streamId());
             for (auto* m : f->recycleMerges()) apply(m->outputStreamId());
         }

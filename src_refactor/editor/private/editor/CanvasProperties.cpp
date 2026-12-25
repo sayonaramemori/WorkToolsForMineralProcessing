@@ -70,14 +70,15 @@ ObjectPropertyState CanvasProperties::describe(const FlowsheetScene& scene) {
         state.objectKey = "feed/" + feed->id(); state.title = "入料汇流 · " + feed->id();
         for (auto* product : feed->recycleProducts()) state.branches.append({product->streamId(), product->streamId()});
         for (auto* merge : feed->recycleMerges()) state.branches.append({merge->outputStreamId(), merge->outputStreamId()});
+        if (const auto primary = feed->processStreamId(); !primary.isEmpty())
+            state.branches.append({primary, primary + "（主入料）"});
         state.activeBranch = feed->selectedSourceStreamId();
         if (state.activeBranch.isEmpty() && !state.branches.isEmpty()) state.activeBranch = state.branches.front().id;
         state.streamId = state.activeBranch.isEmpty() ? feed->outputStreamId() : state.activeBranch;
         if (!state.activeBranch.isEmpty()) {
-            const auto anchor = feed->sourceAnnotationAnchor(state.activeBranch);
-            int index = 0; for (const auto& branch : state.branches) { if (branch.id == state.activeBranch) break; ++index; }
-            state.fields.append({"routeX", "支路走廊横坐标", feed->manualRouteXs().value(state.activeBranch, anchor.x()), -100000, 100000});
-            state.fields.append({"feedY", "支路汇入高度", feed->manualRouteYs().value(state.activeBranch, feed->junctionPosition().y() - (index + 1) * 18), -100000, 100000});
+            const auto corner = feed->routeCorner(state.activeBranch);
+            state.fields.append({"routeX", "支路走廊横坐标", corner.x(), -100000, 100000});
+            state.fields.append({"feedY", "支路汇入高度", corner.y(), -100000, 100000});
         }
         state.canResetRoute = true;
     } else state.title = "该对象没有可编辑的设备属性";

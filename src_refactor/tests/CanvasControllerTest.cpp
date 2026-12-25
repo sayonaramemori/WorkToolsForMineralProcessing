@@ -270,7 +270,7 @@ static void movementHistory() {
     CHECK(snapshot() == mixed);
 }
 
-static void singleAxisMovement() {
+static void singleAxisMovement(bool withPrimary) {
     ProjectSession session;
     session.project.create();
     CHECK(session.canvas.addEquipment("flotation", {500, 400}));
@@ -278,11 +278,25 @@ static void singleAxisMovement() {
     auto& history = session.project.history();
     auto* a = findUnit(session, "1");
     auto* b = findUnit(session, "2");
+    if (withPrimary) {
+        CHECK(session.canvas.addEquipment("flotation", {800, -400}));
+        CHECK(scene.connectProductDirect(findUnit(session, "3")->products().first(), a->inputLine()));
+    }
     auto* source = b->products().first();
     auto* feed = scene.connectRecycle(source, a->inputLine());
     CHECK(feed);
     const auto id = source->streamId();
     feed->setManualRouteX(id, 0);
+    const auto primaryId = feed->processStreamId();
+    if (withPrimary) {
+        CHECK(primaryId == "3:left");
+        feed->setManualRouteX(primaryId, 520);
+        for (const auto& stream : {primaryId, id}) {
+            CHECK(session.canvas.selectStream(stream) == feed->sourceAnnotationAnchor(stream));
+            CHECK(session.canvas.properties().activeBranch == stream);
+        }
+        scene.clearSelection();
+    }
     history.initialize();
     QSignalSpy replacements(&scene, &FlowsheetScene::designAboutToBeReplaced);
     a->moveBy(-12, 0);
@@ -295,6 +309,7 @@ static void singleAxisMovement() {
     CHECK(feed->manualRouteXs().value(id) == 0 && !feed->manualRouteYs().contains(id));
     history.redo();
     CHECK(replacements.isEmpty() && feed->manualRouteXs().value(id) == -20);
+    if (withPrimary) CHECK(feed->manualRouteXs().value(primaryId) == 500);
     const auto before = ProjectSerializer::serialize(scene, session.document);
     a->moveBy(10, 10);
     feed->setManualRouteX(id, std::nullopt);
@@ -478,7 +493,8 @@ int main(int argc, char** argv) {
     renameHistory();
     localEditsWithResults();
     movementHistory();
-    singleAxisMovement();
+    singleAxisMovement(false);
+    singleAxisMovement(true);
     selectionAndEditing();
     clipboardAndHistory();
     qInfo("Canvas controller checks passed");
