@@ -17,6 +17,7 @@ const QVector<UnitDefinition>& builtins() {
         {UnitKind::SpiralChute, "spiral-chute", "螺旋溜槽", "重选设备", 360, 100},
         {UnitKind::ShakingTable, "shaking-table", "摇床", "重选设备", 360, 100},
         {UnitKind::DenseMediumCyclone, "dense-medium-cyclone", "重介质旋流器", "重选设备", 360, 100},
+        {UnitKind::MirroredDenseMediumCyclone, "dense-medium-cyclone-mirrored", "重介质旋流器（镜像）", "重选设备", 360, 100},
         {UnitKind::SedimentationTank, "sedimentation-tank", "沉降箱", "重选设备", 360, 100},
         {UnitKind::DemediumScreen, "demedium-screen", "脱介筛", "重选设备", 360, 100},
         {UnitKind::Screening, "screening", "筛分机", "筛分分级设备", 360, 100},

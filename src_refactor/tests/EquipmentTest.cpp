@@ -52,13 +52,41 @@ static void checkSymbol(const UnitDefinition& definition, double width) {
         CHECK(ink(item.inputAnchorScenePosition()));
     for (auto* product : item.products())
         CHECK(ink(product->sourceAnchorScenePosition()));
-    if (data.kind == UnitKind::DenseMediumCyclone) {
-        CHECK(ink({-48, 28}) && ink({35, -20}));
-        CHECK(item.shape().contains({-40, 23}) && !item.shape().contains({0, 34}));
+    if (isDenseMediumCyclone(data.kind)) {
+        const double sign = data.kind == UnitKind::MirroredDenseMediumCyclone ? -1 : 1;
+        CHECK(ink({-48 * sign, 28}) && ink({35 * sign, -20}));
+        CHECK(item.shape().contains({-40 * sign, 23}) && !item.shape().contains({0, 34}));
+        CHECK(!item.shape().contains({40 * sign, 23}));
         CHECK(item.products().first()->streamId() == "unit:left");
         CHECK(item.products().last()->streamId() == "unit:right");
         CHECK(item.products().first()->sourceAnchorScenePosition() == QPointF(-width / 2, 46));
         CHECK(item.products().last()->sourceAnchorScenePosition() == QPointF(width / 2, 46));
+    }
+}
+
+static void checkDenseCyclones(const UnitRegistry& registry) {
+    for (bool mirrored : {false, true}) {
+        const auto* definition = registry.find(mirrored ? "dense-medium-cyclone-mirrored"
+                                                        : "dense-medium-cyclone");
+        CHECK(definition);
+        FlowsheetScene scene, restored;
+        FlowsheetDocument doc, loaded;
+        auto* item = new FlotationUnitItem(definition->create("d", {}));
+        scene.addItem(item);
+        CHECK(item->adjustWidth(-80));
+        const auto snapshot = CanvasTopologyBuilder::build(scene);
+        CHECK(snapshot.terminalProducts.size() == 2);
+        CHECK(snapshot.terminalProducts[0].displayName.contains(mirrored ? "轻产品" : "重产品"));
+        CHECK(snapshot.terminalProducts[1].displayName.contains(mirrored ? "重产品" : "轻产品"));
+        auto* target = new FlotationUnitItem(registry.find("media-tank")->create("tank", {0, 400}));
+        scene.addItem(target);
+        CHECK(scene.connectProductDirect(item->products().at(mirrored ? 1 : 0), target->inputLine()));
+        const auto data = ProjectSerializer::serialize(scene, doc);
+        CHECK(ProjectSerializer::deserialize(restored, loaded, data));
+        CHECK(ProjectSerializer::serialize(restored, loaded) == data);
+        const auto graph = restored.processGraph();
+        CHECK(graph.units.first().kind == definition->kind);
+        CHECK(graph.connections.first().sourceStreamId == (mirrored ? "d:right" : "d:left"));
     }
 }
 
@@ -122,8 +150,9 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("EquipmentTest-" + QDir(sandbox.path()).dirName());
     UnitRegistry registry;
+    checkDenseCyclones(registry);
     checkHydrocyclone(registry);
-    CHECK(registry.definitions().size() == 23);
+    CHECK(registry.definitions().size() == 24);
     for (const auto& d : registry.definitions()) {
         for (double width : {160.0, d.width, 720.0}) checkSymbol(d, width);
         CHECK(!d.id.isEmpty() && !d.name.isEmpty());
@@ -140,7 +169,7 @@ int main(int argc, char** argv) {
         auto invalid = QJsonDocument::fromJson(bytes).object();
         invalid[field] = field == QString("id") ? QJsonValue("flotation") : QJsonValue(4);
         CHECK(!registry.registerJson(QJsonDocument(invalid).toJson(), error));
-        CHECK(!error.isEmpty() && registry.definitions().size() == 23);
+        CHECK(!error.isEmpty() && registry.definitions().size() == 24);
     }
     CHECK(registry.registerJson(bytes, error));
     CHECK(!registry.registerJson(bytes, error));
@@ -173,6 +202,14 @@ int main(int argc, char** argv) {
         if (auto* unit = dynamic_cast<FlotationUnitItem*>(item))
             foundCyclone |= unit->unit().kind == UnitKind::Hydrocyclone;
     CHECK(foundCyclone);
+    auto* mirror = window.findChild<QAction*>("add-dense-medium-cyclone-mirrored");
+    CHECK(mirror);
+    mirror->trigger();
+    bool foundMirror = false;
+    for (auto* item : active->items())
+        if (auto* unit = dynamic_cast<FlotationUnitItem*>(item))
+            foundMirror |= unit->unit().kind == UnitKind::MirroredDenseMediumCyclone;
+    CHECK(foundMirror);
     FlowsheetScene scene, restored;
     FlowsheetDocument document, loaded;
     scene.addItem(new FlotationUnitItem(definition->create("1", {40, 20})));

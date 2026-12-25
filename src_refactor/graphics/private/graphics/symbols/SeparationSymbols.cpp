@@ -12,10 +12,11 @@ void paintCyclone(QPainter* painter, const FlotationUnit& unit, const QColor& co
     painter->setBrush(Qt::NoBrush);
     painter->setPen(QPen(color, FlotationGeometry::BodyLineWidth,
                          Qt::SolidLine, Qt::SquareCap, Qt::RoundJoin));
-    const bool dense = unit.kind == UnitKind::DenseMediumCyclone;
+    const bool dense = isDenseMediumCyclone(unit.kind);
+    painter->save();
+    painter->setTransform(SymbolGeometry::cycloneReflection(unit.kind), true);
     painter->drawPath(dense ? HydrocycloneGeometry::densePipes(unit.width)
                             : HydrocycloneGeometry::pipes(unit.width));
-    painter->save();
     painter->setTransform(HydrocycloneGeometry::orientation(dense), true);
     painter->drawPath(HydrocycloneGeometry::vessel());
     // Flanges at the overflow, tangential feed, cone joint and apex.

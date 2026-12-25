@@ -7,13 +7,20 @@ namespace afs::SymbolGeometry {
 struct Ports { double feed, outlet; };
 
 inline bool isCyclone(UnitKind kind) {
-    return kind == UnitKind::Hydrocyclone || kind == UnitKind::DenseMediumCyclone;
+    return kind == UnitKind::Hydrocyclone || isDenseMediumCyclone(kind);
+}
+
+// Reflect the body and fixed pipework only. Labels and editable outlets
+// stay in the scene's left-to-right coordinate system.
+inline QTransform cycloneReflection(UnitKind kind) {
+    return QTransform::fromScale(kind == UnitKind::MirroredDenseMediumCyclone ? -1 : 1, 1);
 }
 
 // Local Y coordinates shared by the painter and the editable connection lines.
 inline Ports ports(const FlotationUnit& u) {
     switch (u.kind) {
     case UnitKind::Hydrocyclone: return {HydrocycloneGeometry::FeedY, HydrocycloneGeometry::OutletY};
+    case UnitKind::MirroredDenseMediumCyclone:
     case UnitKind::DenseMediumCyclone: return {HydrocycloneGeometry::DenseFeedY, HydrocycloneGeometry::DenseOutletY};
     case UnitKind::Thickener: return {ThickenerGeometry::Top, ThickenerGeometry::Bottom};
     case UnitKind::BallMill: return {-u.ballMillDiameter / 2, u.ballMillDiameter / 2};

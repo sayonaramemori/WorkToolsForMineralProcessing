@@ -15,8 +15,11 @@ QString productDisplayLabel(const ProcessUnit& unit, ProductSide side) {
         return side == ProductSide::Left ? QStringLiteral("螺旋精") : QStringLiteral("螺旋尾");
     if (unit.kind == UnitKind::ShakingTable)
         return side == ProductSide::Left ? QStringLiteral("摇床精矿") : QStringLiteral("摇床尾矿");
-    if (unit.kind == UnitKind::DenseMediumCyclone)
-        return side == ProductSide::Left ? QStringLiteral("重") : QStringLiteral("轻");
+    if (isDenseMediumCyclone(unit.kind)) {
+        const auto heavy = unit.kind == UnitKind::MirroredDenseMediumCyclone
+            ? ProductSide::Right : ProductSide::Left;
+        return side == heavy ? QStringLiteral("重") : QStringLiteral("轻");
+    }
     if (unit.kind == UnitKind::SedimentationTank)
         return side == ProductSide::Left ? QStringLiteral("溢流") : QStringLiteral("底流");
     if (unit.kind == UnitKind::DemediumScreen)

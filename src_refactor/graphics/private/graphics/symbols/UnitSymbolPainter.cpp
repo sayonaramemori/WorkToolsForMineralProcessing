@@ -1,4 +1,5 @@
 #include <QColor>
+#include "graphics/SymbolGeometry.h"
 #include "graphics/symbols/SymbolPainters_p.h"
 
 namespace afs::symbols {
@@ -31,7 +32,7 @@ void paintUnit(QPainter* painter, const FlotationUnit& unit, const QColor& color
         paintSedimentationTank(painter, unit, color);
         return;
     }
-    if (unit.kind == UnitKind::Hydrocyclone || unit.kind == UnitKind::DenseMediumCyclone) {
+    if (SymbolGeometry::isCyclone(unit.kind)) {
         paintCyclone(painter, unit, color);
         return;
     }

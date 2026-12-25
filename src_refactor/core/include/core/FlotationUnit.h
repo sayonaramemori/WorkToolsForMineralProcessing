@@ -34,8 +34,13 @@ enum class UnitKind {
     ThreeProductDemediumScreen,
     BallMill,
     Thickener,
-    Hydrocyclone
+    Hydrocyclone,
+    MirroredDenseMediumCyclone
 };
+
+[[nodiscard]] inline bool isDenseMediumCyclone(UnitKind kind) {
+    return kind == UnitKind::DenseMediumCyclone || kind == UnitKind::MirroredDenseMediumCyclone;
+}
 
 [[nodiscard]] inline bool isMagneticSeparation(UnitKind kind) {
     return kind == UnitKind::MagneticSeparation

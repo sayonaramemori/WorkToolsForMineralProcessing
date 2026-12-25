@@ -150,7 +150,8 @@ QPainterPath FlotationUnitItem::shape() const {
     const double halfWidth = m_unit.width / 2.0;
     QPainterPath body;
     if (SymbolGeometry::isCyclone(m_unit.kind))
-        return HydrocycloneGeometry::shape(m_unit.width, m_unit.kind == UnitKind::DenseMediumCyclone);
+        return SymbolGeometry::cycloneReflection(m_unit.kind).map(
+            HydrocycloneGeometry::shape(m_unit.width, isDenseMediumCyclone(m_unit.kind)));
     if (m_unit.kind == UnitKind::Thickener) return ThickenerGeometry::shape(m_unit.width);
     if (m_unit.kind == UnitKind::BallMill) {
         const double radius = m_unit.ballMillDiameter / 2.0;
