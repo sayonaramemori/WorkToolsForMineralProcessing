@@ -42,6 +42,11 @@ static void checkSymbol(const UnitDefinition& definition, double width) {
                 if (canvas.pixelColor(center + QPoint(dx, dy)).alpha() > 0) return true;
         return false;
     };
+    if (data.kind == UnitKind::Flotation || data.kind == UnitKind::ThreeProductFlotation) {
+        CHECK(ink({0, 0}) && ink({0, 14}));
+        for (int x = -int(width / 2) + 4; x < width / 2 - 4; ++x)
+            CHECK(!ink({double(x), 7}));
+    }
     // An open pool receives the feed through its open top.
     if (!isStoragePool(data.kind) || isCylindricalTank(data.kind))
         CHECK(ink(item.inputAnchorScenePosition()));

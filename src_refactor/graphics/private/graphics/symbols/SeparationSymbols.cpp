@@ -239,12 +239,6 @@ void paintFlotation(QPainter* painter, const FlotationUnit& unit, const QColor& 
     painter->drawLine(QPointF(-halfWidth, FlotationGeometry::DoubleLineGap),
                       QPointF(halfWidth, FlotationGeometry::DoubleLineGap));
 
-    // Subdivide the bank without changing the double-line flotation symbol.
-    const int cells = std::clamp(qRound(unit.width / 48), 4, 12);
-    for (int i = 1; i < cells; ++i) {
-        const double x = -halfWidth + unit.width * i / cells;
-        painter->drawLine(QPointF(x, 0), QPointF(x, FlotationGeometry::DoubleLineGap));
-    }
     // 参考论文图：槽体最上方横线更粗，并与两侧竖线闭合。
     painter->setPen(QPen(color, FlotationGeometry::TopLineWidth,
                          Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
