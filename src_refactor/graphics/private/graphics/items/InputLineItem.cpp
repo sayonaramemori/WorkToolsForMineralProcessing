@@ -1,7 +1,6 @@
 #include "graphics/items/InputLineItem.h"
 #include "graphics/FlotationGeometry.h"
-#include "graphics/ThickenerGeometry.h"
-#include "graphics/HydrocycloneGeometry.h"
+#include "graphics/SymbolGeometry.h"
 #include "graphics/items/FlotationUnitItem.h"
 
 #include <QApplication>
@@ -27,10 +26,7 @@ double InputLineItem::length() const {
 }
 
 void InputLineItem::updateGeometry() {
-    const double anchorY = m_unit->unit().kind == UnitKind::Hydrocyclone ? HydrocycloneGeometry::FeedY
-        : m_unit->unit().kind == UnitKind::Thickener ? ThickenerGeometry::Top
-        : m_unit->unit().kind == UnitKind::BallMill
-        ? -m_unit->unit().ballMillDiameter / 2.0 : 0.0;
+    const double anchorY = SymbolGeometry::ports(m_unit->unit()).feed;
     setLine(0, anchorY - length(), 0, anchorY);
 }
 

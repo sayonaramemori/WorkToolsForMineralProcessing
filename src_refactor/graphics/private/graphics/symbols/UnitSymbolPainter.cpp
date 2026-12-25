@@ -23,8 +23,7 @@ void paintUnit(QPainter* painter, const FlotationUnit& unit, const QColor& color
         paintStoragePool(painter, unit, color, poolLabel);
         return;
     }
-    if (unit.kind == UnitKind::SpiralChute || unit.kind == UnitKind::ShakingTable
-        || unit.kind == UnitKind::DenseMediumCyclone) {
+    if (unit.kind == UnitKind::SpiralChute || unit.kind == UnitKind::ShakingTable) {
         paintGravitySeparator(painter, unit, color);
         return;
     }
@@ -32,8 +31,8 @@ void paintUnit(QPainter* painter, const FlotationUnit& unit, const QColor& color
         paintSedimentationTank(painter, unit, color);
         return;
     }
-    if (unit.kind == UnitKind::Hydrocyclone) {
-        paintHydrocyclone(painter, unit, color);
+    if (unit.kind == UnitKind::Hydrocyclone || unit.kind == UnitKind::DenseMediumCyclone) {
+        paintCyclone(painter, unit, color);
         return;
     }
     if (isSizingSeparation(unit.kind)) {

@@ -1,7 +1,7 @@
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/FlotationGeometry.h"
 #include "graphics/ThickenerGeometry.h"
-#include "graphics/HydrocycloneGeometry.h"
+#include "graphics/SymbolGeometry.h"
 #include "graphics/CanvasInteraction.h"
 #include "graphics/items/InputLineItem.h"
 #include "graphics/items/ProductLineItem.h"
@@ -130,30 +130,18 @@ QRectF FlotationUnitItem::nameBounds() const {
 
 QRectF FlotationUnitItem::symbolBounds() const {
     const double halfWidth = m_unit.width / 2.0;
-    if (m_unit.kind == UnitKind::Hydrocyclone)
-        return {-halfWidth - 5, HydrocycloneGeometry::FeedY - 5, m_unit.width + 10,
-                HydrocycloneGeometry::OutletY - HydrocycloneGeometry::FeedY + 10};
+    if (SymbolGeometry::isCyclone(m_unit.kind)) {
+        const auto ports = SymbolGeometry::ports(m_unit);
+        return {-halfWidth - 5, ports.feed - 5, m_unit.width + 10, ports.outlet - ports.feed + 10};
+    }
     if (m_unit.kind == UnitKind::Thickener)
         return ThickenerGeometry::shape(m_unit.width).boundingRect().adjusted(-4, -4, 4, 4);
     if (m_unit.kind == UnitKind::BallMill) {
         const double extent = m_unit.ballMillDiameter / 2.0 + 4.0;
         return {-extent, -extent, extent * 2.0, extent * 2.0};
     }
-    if (m_unit.kind == UnitKind::BinarySplitter)
-        return {-halfWidth - 4.0, -22.0, m_unit.width + 8.0, 86.0};
-    if (isCylindricalTank(m_unit.kind))
-        return {-halfWidth - 4.0, -34.0, m_unit.width + 8.0, 84.0};
-    if (isStoragePool(m_unit.kind))
-        return {-halfWidth - 4.0, -4.0, m_unit.width + 8.0, 58.0};
-    if (m_unit.kind == UnitKind::SpiralChute || m_unit.kind == UnitKind::ShakingTable
-        || m_unit.kind == UnitKind::DenseMediumCyclone)
-        return {-halfWidth - 4.0, -32.0, m_unit.width + 8.0, 72.0};
-    if (m_unit.kind == UnitKind::SedimentationTank)
-        return {-halfWidth - 4.0, -34.0, m_unit.width + 8.0, 84.0};
-    if (isSizingSeparation(m_unit.kind))
-        return {-halfWidth - 4.0, -30.0, m_unit.width + 8.0, 76.0};
-    if (isMagneticSeparation(m_unit.kind))
-        return {-halfWidth - 4.0, -28.0, m_unit.width + 8.0, 62.0};
+    if (auto bounds = SymbolGeometry::frame(m_unit))
+        return bounds->adjusted(-4, -4, 4, 4);
     return {-halfWidth - 4.0, -4.0, m_unit.width + 8.0,
             FlotationGeometry::DoubleLineGap + 8.0};
 }
@@ -161,40 +149,16 @@ QRectF FlotationUnitItem::symbolBounds() const {
 QPainterPath FlotationUnitItem::shape() const {
     const double halfWidth = m_unit.width / 2.0;
     QPainterPath body;
-    if (m_unit.kind == UnitKind::Hydrocyclone) return HydrocycloneGeometry::shape(m_unit.width);
+    if (SymbolGeometry::isCyclone(m_unit.kind))
+        return HydrocycloneGeometry::shape(m_unit.width, m_unit.kind == UnitKind::DenseMediumCyclone);
     if (m_unit.kind == UnitKind::Thickener) return ThickenerGeometry::shape(m_unit.width);
     if (m_unit.kind == UnitKind::BallMill) {
         const double radius = m_unit.ballMillDiameter / 2.0;
         body.addEllipse(QPointF(0, 0), radius, radius);
         return body;
     }
-    if (m_unit.kind == UnitKind::BinarySplitter) {
-        body.addRect(QRectF(-halfWidth, -20.0, m_unit.width, 42.0));
-        return body;
-    }
-    if (isCylindricalTank(m_unit.kind)) {
-        body.addRect(QRectF(-halfWidth, -30.0, m_unit.width, 76.0));
-        return body;
-    }
-    if (isStoragePool(m_unit.kind)) {
-        body.addRect(QRectF(-halfWidth, 0, m_unit.width, 50.0));
-        return body;
-    }
-    if (m_unit.kind == UnitKind::SpiralChute || m_unit.kind == UnitKind::ShakingTable
-        || m_unit.kind == UnitKind::DenseMediumCyclone) {
-        body.addRect(QRectF(-halfWidth, -30.0, m_unit.width, 64.0));
-        return body;
-    }
-    if (m_unit.kind == UnitKind::SedimentationTank) {
-        body.addRect(QRectF(-halfWidth, -30.0, m_unit.width, 72.0));
-        return body;
-    }
-    if (isSizingSeparation(m_unit.kind)) {
-        body.addRect(QRectF(-halfWidth, -28.0, m_unit.width, 68.0));
-        return body;
-    }
-    if (isMagneticSeparation(m_unit.kind)) {
-        body.addRect(QRectF(-halfWidth, -26.0, m_unit.width, 54.0));
+    if (auto bounds = SymbolGeometry::frame(m_unit)) {
+        body.addRect(*bounds);
         return body;
     }
     body.addRect(QRectF(-halfWidth, 0, m_unit.width, FlotationGeometry::DoubleLineGap));

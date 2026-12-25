@@ -22,6 +22,41 @@
 using namespace afs;
 #define CHECK(condition) do { if (!(condition)) qFatal("line %d: %s", __LINE__, #condition); } while (false)
 
+// Render just the symbol. A detached line cannot pass this check by drawing
+// its own endpoint over a gap between the port and the body.
+static void checkSymbol(const UnitDefinition& definition, double width) {
+    auto data = definition.create("unit", {});
+    data.width = width;
+    FlotationUnitItem item(data);
+    CHECK(item.boundingRect().contains(item.shape().boundingRect()));
+    QImage canvas(800, 240, QImage::Format_ARGB32_Premultiplied);
+    canvas.fill(Qt::transparent);
+    QPainter painter(&canvas);
+    painter.translate(400, 120);
+    item.paint(&painter, nullptr, nullptr);
+    painter.end();
+    const auto ink = [&](QPointF pos) {
+        const QPoint center = pos.toPoint() + QPoint(400, 120);
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                if (canvas.pixelColor(center + QPoint(dx, dy)).alpha() > 0) return true;
+        return false;
+    };
+    // An open pool receives the feed through its open top.
+    if (!isStoragePool(data.kind) || isCylindricalTank(data.kind))
+        CHECK(ink(item.inputAnchorScenePosition()));
+    for (auto* product : item.products())
+        CHECK(ink(product->sourceAnchorScenePosition()));
+    if (data.kind == UnitKind::DenseMediumCyclone) {
+        CHECK(ink({-48, 28}) && ink({35, -20}));
+        CHECK(item.shape().contains({-40, 23}) && !item.shape().contains({0, 34}));
+        CHECK(item.products().first()->streamId() == "unit:left");
+        CHECK(item.products().last()->streamId() == "unit:right");
+        CHECK(item.products().first()->sourceAnchorScenePosition() == QPointF(-width / 2, 46));
+        CHECK(item.products().last()->sourceAnchorScenePosition() == QPointF(width / 2, 46));
+    }
+}
+
 static void checkHydrocyclone(const UnitRegistry& registry) {
     const auto* definition = registry.find("hydrocyclone");
     CHECK(definition && definition->kind == UnitKind::Hydrocyclone);
@@ -85,6 +120,7 @@ int main(int argc, char** argv) {
     checkHydrocyclone(registry);
     CHECK(registry.definitions().size() == 23);
     for (const auto& d : registry.definitions()) {
+        for (double width : {160.0, d.width, 720.0}) checkSymbol(d, width);
         CHECK(!d.id.isEmpty() && !d.name.isEmpty());
         CHECK(unitKindKey(d.kind) == d.id && unitKindFromKey(d.id) == d.kind);
         FlotationUnitItem item(d.create("sample", {}));
