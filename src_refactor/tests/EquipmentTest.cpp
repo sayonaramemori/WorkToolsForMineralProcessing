@@ -4,11 +4,13 @@
 #include "document/FlowsheetDocument.h"
 #include "editor/FlowsheetScene.h"
 #include "graphics/items/FlotationUnitItem.h"
+#include "graphics/items/ProductLineItem.h"
 #include "calculation/FlowsheetCalculationService.h"
 #include "persistence/ProjectSerializer.h"
 #include <QAction>
 #include <QApplication>
 #include <QFile>
+#include <QPainter>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include "flowio/ProcessJson.h"
@@ -20,6 +22,58 @@
 using namespace afs;
 #define CHECK(condition) do { if (!(condition)) qFatal("line %d: %s", __LINE__, #condition); } while (false)
 
+static void checkHydrocyclone(const UnitRegistry& registry) {
+    const auto* definition = registry.find("hydrocyclone");
+    CHECK(definition && definition->kind == UnitKind::Hydrocyclone);
+    FlowsheetScene scene;
+    FlowsheetDocument document;
+    auto* unit = new FlotationUnitItem(definition->create("hc", {0, 0}));
+    scene.addItem(unit);
+    const auto products = unit->products();
+    CHECK(products.size() == 2);
+    CHECK(unit->inputAnchorScenePosition() == QPointF(0, -72));
+    CHECK(unit->boundingRect().contains(unit->shape().boundingRect()));
+    CHECK(unit->shape().contains({0, 30}) && !unit->shape().contains({24, 30}));
+    CHECK(unit->shape().contains({52, -60}) && unit->shape().contains({-90, -48}));
+    QImage image(600, 660, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    scene.render(&painter, image.rect(), {-150, -160, 300, 330});
+    painter.end();
+    const auto ink = [&](int x, int y) { return image.pixelColor(300 + 2*x, 320 + 2*y).alpha() > 0; };
+    CHECK(ink(-26, -12) && ink(26, -6) && ink(12, 30) && ink(0, 56));
+    CHECK(ink(-90, -48) && ink(56, -30) && ink(90, 64));
+    CHECK(!ink(24, 30) && !ink(0, 28));
+    CHECK(unit->adjustWidth(-80));
+    for (int i = 0; i < 2; ++i) {
+        const QPointF anchor(i ? 80 : -80, 72);
+        CHECK(products[i]->sourceAnchorScenePosition() == anchor);
+        CHECK(products[i]->path().pointAtPercent(0) == anchor);
+        CHECK(unit->shape().contains(anchor));
+    }
+    const auto snapshot = CanvasTopologyBuilder::build(scene);
+    CHECK(snapshot.terminalProducts.size() == 2);
+    CHECK(snapshot.terminalProducts[0].displayName.contains("溢流"));
+    CHECK(snapshot.terminalProducts[1].displayName.contains("沉砂"));
+    document.setDryMass("hc:left", 60);
+    document.setGradePercent("hc:left", 2);
+    document.setDryMass("hc:right", 40);
+    document.setGradePercent("hc:right", 7);
+    const auto result = FlowsheetCalculationService::calculate(snapshot, document);
+    CHECK(result.complete && std::abs(result.values.value("hc:feed").dryMass - 100) < 1e-8);
+    CHECK(std::abs(result.values.value("hc:feed").componentMass - 4) < 1e-8);
+    auto* mill = new FlotationUnitItem(registry.find("ball-mill")->create("mill", {80, 280}));
+    scene.addItem(mill);
+    CHECK(scene.connectProductDirect(products[1], mill->inputLine()));
+    const auto data = ProjectSerializer::serialize(scene, document);
+    FlowsheetScene restored;
+    FlowsheetDocument loaded;
+    CHECK(ProjectSerializer::deserialize(restored, loaded, data));
+    CHECK(ProjectSerializer::serialize(restored, loaded) == data);
+    const auto connections = restored.processGraph().connections;
+    CHECK(connections.size() == 1 && connections.first().sourceStreamId == "hc:right");
+}
+
 int main(int argc, char** argv) {
     QTemporaryDir sandbox;
     CHECK(sandbox.isValid());
@@ -28,7 +82,8 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("EquipmentTest-" + QDir(sandbox.path()).dirName());
     UnitRegistry registry;
-    CHECK(registry.definitions().size() == 22);
+    checkHydrocyclone(registry);
+    CHECK(registry.definitions().size() == 23);
     for (const auto& d : registry.definitions()) {
         CHECK(!d.id.isEmpty() && !d.name.isEmpty());
         CHECK(unitKindKey(d.kind) == d.id && unitKindFromKey(d.id) == d.kind);
@@ -44,7 +99,7 @@ int main(int argc, char** argv) {
         auto invalid = QJsonDocument::fromJson(bytes).object();
         invalid[field] = field == QString("id") ? QJsonValue("flotation") : QJsonValue(4);
         CHECK(!registry.registerJson(QJsonDocument(invalid).toJson(), error));
-        CHECK(!error.isEmpty() && registry.definitions().size() == 22);
+        CHECK(!error.isEmpty() && registry.definitions().size() == 23);
     }
     CHECK(registry.registerJson(bytes, error));
     CHECK(!registry.registerJson(bytes, error));
@@ -69,6 +124,14 @@ int main(int argc, char** argv) {
             added = unit->products().size() == 3 && unit->unit().width == 320;
     }
     CHECK(added && config.remove());
+    auto* cycloneAction = window.findChild<QAction*>("add-hydrocyclone");
+    CHECK(cycloneAction);
+    cycloneAction->trigger();
+    bool foundCyclone = false;
+    for (auto* item : active->items())
+        if (auto* unit = dynamic_cast<FlotationUnitItem*>(item))
+            foundCyclone |= unit->unit().kind == UnitKind::Hydrocyclone;
+    CHECK(foundCyclone);
     FlowsheetScene scene, restored;
     FlowsheetDocument document, loaded;
     scene.addItem(new FlotationUnitItem(definition->create("1", {40, 20})));

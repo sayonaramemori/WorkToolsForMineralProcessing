@@ -3,6 +3,7 @@
 
 namespace afs::symbols {
 void paintBallMill(QPainter* painter, const FlotationUnit& unit, const QColor& color);
+void paintHydrocyclone(QPainter* painter, const FlotationUnit& unit, const QColor& color);
 void paintThickener(QPainter* painter, const FlotationUnit& unit, const QColor& color);
 void paintBinarySplitter(QPainter* painter, const FlotationUnit& unit, const QColor& color);
 void paintCylindricalTank(QPainter* painter, const FlotationUnit& unit, const QColor& color);

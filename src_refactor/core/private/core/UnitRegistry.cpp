@@ -20,6 +20,7 @@ const QVector<UnitDefinition>& builtins() {
         {UnitKind::SedimentationTank, "sedimentation-tank", "沉降箱", "重选设备", 360, 100},
         {UnitKind::DemediumScreen, "demedium-screen", "脱介筛", "重选设备", 360, 100},
         {UnitKind::Screening, "screening", "筛分机", "筛分分级设备", 360, 100},
+        {UnitKind::Hydrocyclone, "hydrocyclone", "旋流器", "筛分分级设备", 240, 64},
         {UnitKind::Classification, "classification", "分级机", "筛分分级设备", 360, 100},
         {UnitKind::TailingsPool, "tailings-pool", "尾矿池", "贮池", 180, 150},
         {UnitKind::ConcentratePool, "concentrate-pool", "精矿池", "贮池", 180, 150},

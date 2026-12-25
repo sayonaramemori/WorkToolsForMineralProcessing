@@ -1,6 +1,7 @@
 #include <QColor>
 #include "graphics/items/ProductLineItem.h"
 #include "graphics/ThickenerGeometry.h"
+#include "graphics/HydrocycloneGeometry.h"
 #include "graphics/FlotationGeometry.h"
 #include "graphics/items/FlotationUnitItem.h"
 #include <QApplication>
@@ -42,6 +43,8 @@ double ProductLineItem::sideX() const {
 }
 
 QPointF ProductLineItem::sourceAnchorPosition() const {
+    if (m_sourceUnit->unit().kind == UnitKind::Hydrocyclone)
+        return {sideX(), HydrocycloneGeometry::OutletY};
     return {sideX(), m_sourceUnit->unit().kind == UnitKind::Thickener ? ThickenerGeometry::Bottom
         : m_sourceUnit->unit().kind == UnitKind::BallMill
         ? m_sourceUnit->unit().ballMillDiameter / 2.0 : 0.0};

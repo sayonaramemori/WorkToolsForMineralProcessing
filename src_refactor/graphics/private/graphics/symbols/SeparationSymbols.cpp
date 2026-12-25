@@ -1,12 +1,35 @@
 #include <QColor>
 #include "graphics/symbols/SymbolPainters_p.h"
 #include "graphics/FlotationGeometry.h"
-#include "graphics/ThickenerGeometry.h"
+#include "graphics/HydrocycloneGeometry.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
 
 namespace afs::symbols {
+void paintHydrocyclone(QPainter* painter, const FlotationUnit& unit, const QColor& color) {
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(color, FlotationGeometry::BodyLineWidth,
+                         Qt::SolidLine, Qt::SquareCap, Qt::RoundJoin));
+    painter->drawPath(HydrocycloneGeometry::pipes(unit.width));
+    painter->drawPath(HydrocycloneGeometry::vessel());
+    // Flanges at the overflow, tangential feed, cone joint and apex.
+    painter->drawLine(-9, -40, 9, -40);
+    painter->drawLine(38, -23, 38, -7);
+    painter->drawLine(-29, 0, 29, 0);
+    painter->drawLine(-8, 45, 8, 45);
+
+    painter->setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    QPainterPath swirl({26, -15});
+    swirl.cubicTo(7, -25, -21, -20, -18, -11);
+    swirl.cubicTo(-15, -2, 17, -4, 16, -12);
+    swirl.cubicTo(15, -18, -8, -15, -8, -10);
+    painter->drawPath(swirl);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(color);
+    painter->drawPolygon(QPolygonF{{-11, -12}, {-5, -13}, {-7, -7}});
+}
+
 void paintBinarySplitter(QPainter* painter, const FlotationUnit& unit, const QColor& color) {
     const double halfWidth = unit.width / 2.0;
     painter->setPen(QPen(color, FlotationGeometry::BodyLineWidth,

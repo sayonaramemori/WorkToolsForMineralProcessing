@@ -1,6 +1,7 @@
 #include "graphics/items/FlotationUnitItem.h"
 #include "graphics/FlotationGeometry.h"
 #include "graphics/ThickenerGeometry.h"
+#include "graphics/HydrocycloneGeometry.h"
 #include "graphics/CanvasInteraction.h"
 #include "graphics/items/InputLineItem.h"
 #include "graphics/items/ProductLineItem.h"
@@ -129,6 +130,9 @@ QRectF FlotationUnitItem::nameBounds() const {
 
 QRectF FlotationUnitItem::symbolBounds() const {
     const double halfWidth = m_unit.width / 2.0;
+    if (m_unit.kind == UnitKind::Hydrocyclone)
+        return {-halfWidth - 5, HydrocycloneGeometry::FeedY - 5, m_unit.width + 10,
+                HydrocycloneGeometry::OutletY - HydrocycloneGeometry::FeedY + 10};
     if (m_unit.kind == UnitKind::Thickener)
         return ThickenerGeometry::shape(m_unit.width).boundingRect().adjusted(-4, -4, 4, 4);
     if (m_unit.kind == UnitKind::BallMill) {
@@ -157,6 +161,7 @@ QRectF FlotationUnitItem::symbolBounds() const {
 QPainterPath FlotationUnitItem::shape() const {
     const double halfWidth = m_unit.width / 2.0;
     QPainterPath body;
+    if (m_unit.kind == UnitKind::Hydrocyclone) return HydrocycloneGeometry::shape(m_unit.width);
     if (m_unit.kind == UnitKind::Thickener) return ThickenerGeometry::shape(m_unit.width);
     if (m_unit.kind == UnitKind::BallMill) {
         const double radius = m_unit.ballMillDiameter / 2.0;

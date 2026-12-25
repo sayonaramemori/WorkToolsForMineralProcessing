@@ -32,6 +32,10 @@ void paintUnit(QPainter* painter, const FlotationUnit& unit, const QColor& color
         paintSedimentationTank(painter, unit, color);
         return;
     }
+    if (unit.kind == UnitKind::Hydrocyclone) {
+        paintHydrocyclone(painter, unit, color);
+        return;
+    }
     if (isSizingSeparation(unit.kind)) {
         paintSizingSeparator(painter, unit, color);
         return;

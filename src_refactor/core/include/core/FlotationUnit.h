@@ -33,7 +33,8 @@ enum class UnitKind {
     ThreeProductScreening,
     ThreeProductDemediumScreen,
     BallMill,
-    Thickener
+    Thickener,
+    Hydrocyclone
 };
 
 [[nodiscard]] inline bool isMagneticSeparation(UnitKind kind) {
@@ -69,6 +70,7 @@ enum class UnitKind {
 // visual and in the default stream names, not in the material-balance model.
 [[nodiscard]] inline bool isSizingSeparation(UnitKind kind) {
     return kind == UnitKind::DemediumScreen || kind == UnitKind::Screening
+        || kind == UnitKind::Hydrocyclone
         || kind == UnitKind::Classification
         || kind == UnitKind::ThreeProductScreening
         || kind == UnitKind::ThreeProductDemediumScreen;

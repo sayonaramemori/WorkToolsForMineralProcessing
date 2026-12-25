@@ -23,7 +23,7 @@ QString productDisplayLabel(const ProcessUnit& unit, ProductSide side) {
         return side == ProductSide::Left ? QStringLiteral("脱介产品") : QStringLiteral("稀介质");
     if (unit.kind == UnitKind::Screening)
         return side == ProductSide::Left ? QStringLiteral("筛上") : QStringLiteral("筛下");
-    if (unit.kind == UnitKind::Classification)
+    if (unit.kind == UnitKind::Classification || unit.kind == UnitKind::Hydrocyclone)
         return side == ProductSide::Left ? QStringLiteral("溢流") : QStringLiteral("沉砂");
     if (unit.kind == UnitKind::ThreeProductScreening) {
         if (side == ProductSide::Left) return QStringLiteral("筛上");
