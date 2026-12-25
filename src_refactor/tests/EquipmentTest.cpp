@@ -81,6 +81,26 @@ static void checkDenseCyclones(const UnitRegistry& registry) {
         auto* target = new FlotationUnitItem(registry.find("media-tank")->create("tank", {0, 400}));
         scene.addItem(target);
         CHECK(scene.connectProductDirect(item->products().at(mirrored ? 1 : 0), target->inputLine()));
+        // A mixing tank directly above the cyclone can retain a bend below
+        // the inlet. The path must stop at the inlet, without doubling back.
+        auto* tank = new FlotationUnitItem(registry.find("mixing-tank")->create("mix", {-90, -164}));
+        scene.addItem(tank);
+        auto* outlet = tank->products().first();
+        CHECK(scene.connectProductDirect(outlet, item->inputLine()));
+        outlet->setManualRouteY(130);
+        CHECK(outlet->path().elementCount() == 2);
+        CHECK(outlet->mapToScene(outlet->path().currentPosition()) == item->inputAnchorScenePosition());
+        CHECK(outlet->path().boundingRect().bottom() == 102);
+        CHECK(!outlet->shape().contains({90, 125}));
+        CHECK(scene.disconnectProduct(outlet));
+        tank->setPos(-170, -164);
+        CHECK(scene.connectProductDirect(outlet, item->inputLine()));
+        outlet->setManualRouteY(60);
+        CHECK(outlet->path().elementCount() == 4 && outlet->path().elementAt(1).y == 60);
+        CHECK(scene.disconnectProduct(outlet));
+        tank->setPos(-90, -164);
+        CHECK(scene.connectProductDirect(outlet, item->inputLine()));
+        outlet->setManualRouteY(130);
         const auto data = ProjectSerializer::serialize(scene, doc);
         CHECK(ProjectSerializer::deserialize(restored, loaded, data));
         CHECK(ProjectSerializer::serialize(restored, loaded) == data);

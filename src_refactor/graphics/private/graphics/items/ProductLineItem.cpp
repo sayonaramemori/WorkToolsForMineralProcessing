@@ -12,8 +12,16 @@
 #include <QPalette>
 #include <QPen>
 #include <algorithm>
+#include <cmath>
 
 namespace afs {
+namespace {
+// A saved bend can lie beyond the inlet after moving or resizing equipment.
+// With vertically aligned ports there is no horizontal run to position.
+bool needsElbow(double sourceX, double targetX) {
+    return std::abs(sourceX - targetX) > 1e-6;
+}
+}
 
 double ProductLineItem::direction() const {
     return outletDirection(m_side, m_sourceUnit->unit().ports.size());
@@ -118,14 +126,12 @@ void ProductLineItem::updatePath() {
         end = m_sourceUnit->mapFromScene(m_targetUnit->inputAnchorScenePosition());
     }
     QPainterPath p(sourceAnchorPosition());
-    if (m_targetUnit && !m_dragging) {
+    if (m_targetUnit && !m_dragging && needsElbow(x, end.x())) {
         const double routeY = m_manualRouteY.value_or(defaultRouteY(end));
         p.lineTo(x, routeY);
         p.lineTo(end.x(), routeY);
-        p.lineTo(end);
-    } else {
-        p.lineTo(end);
     }
+    p.lineTo(end);
     if (!m_targetUnit || m_dragging) {
         QPainterPath arrow;
         arrow.moveTo(end.x() - FlotationGeometry::ArrowHalfWidth, end.y());
@@ -204,6 +210,7 @@ void ProductLineItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* o
     QGraphicsPathItem::paint(painter, option, widget);
     if (!isSelected() || !isConnected()) return;
     const QPointF end = mapFromScene(m_targetUnit->inputAnchorScenePosition());
+    if (!needsElbow(sideX(), end.x())) return;
     const double routeY = m_manualRouteY.value_or(defaultRouteY(end));
     painter->setPen(QPen(QApplication::palette().color(QPalette::Highlight), 1.5));
     painter->setBrush(QApplication::palette().color(QPalette::Base));
