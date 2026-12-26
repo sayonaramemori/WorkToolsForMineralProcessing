@@ -23,6 +23,8 @@ inline Ports ports(const FlotationUnit& u) {
     case UnitKind::MirroredDenseMediumCyclone:
     case UnitKind::DenseMediumCyclone: return {HydrocycloneGeometry::DenseFeedY, HydrocycloneGeometry::DenseOutletY};
     case UnitKind::Thickener: return {ThickenerGeometry::Top, ThickenerGeometry::Bottom};
+    case UnitKind::HighPressureGrindingRolls:
+    case UnitKind::AgitationTank: return {-u.width * 0.375, u.width * 0.375};
     case UnitKind::BallMill: return {-u.ballMillDiameter / 2, u.ballMillDiameter / 2};
     case UnitKind::MediaTank: return {-28, 0};
     case UnitKind::MixingTank: return {-42, 0};

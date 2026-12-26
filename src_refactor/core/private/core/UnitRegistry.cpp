@@ -29,6 +29,8 @@ const QVector<UnitDefinition>& builtins() {
         {UnitKind::MediaTank, "media-tank", "介质桶", "重选设备", 180, 150},
         {UnitKind::MixingTank, "mixing-tank", "混料桶", "贮池", 180, 150},
         {UnitKind::BallMill, "ball-mill", "球磨机", "", 180, 100},
+        {UnitKind::HighPressureGrindingRolls, "high-pressure-grinding-rolls", "高压辊磨机", "", 160, 100},
+        {UnitKind::AgitationTank, "agitation-tank", "搅拌槽", "", 160, 100},
         {UnitKind::Thickener, "thickener", "浓密池", "", 180, 100},
         {UnitKind::BinarySplitter, "binary-splitter", "二分流器", "", 360, 110},
         {UnitKind::ThreeProductFlotation, "three-product-flotation", "三产品浮选单元", "", 360, 150},

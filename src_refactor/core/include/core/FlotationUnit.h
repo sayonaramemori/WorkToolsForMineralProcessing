@@ -35,7 +35,9 @@ enum class UnitKind {
     BallMill,
     Thickener,
     Hydrocyclone,
-    MirroredDenseMediumCyclone
+    MirroredDenseMediumCyclone,
+    HighPressureGrindingRolls,
+    AgitationTank
 };
 
 [[nodiscard]] inline bool isDenseMediumCyclone(UnitKind kind) {
@@ -54,13 +56,15 @@ enum class UnitKind {
         || kind == UnitKind::MixingTank;
 }
 
-// These units retain total mass and each component in at most one outlet.
-[[nodiscard]] inline bool isNonSeparatingUnit(UnitKind kind) {
-    return isStoragePool(kind) || kind == UnitKind::BallMill || kind == UnitKind::Thickener;
+[[nodiscard]] inline bool hasCenteredVerticalPorts(UnitKind kind) {
+    return kind == UnitKind::BallMill || kind == UnitKind::Thickener
+        || kind == UnitKind::HighPressureGrindingRolls || kind == UnitKind::AgitationTank;
 }
 
-[[nodiscard]] inline bool hasCenteredVerticalPorts(UnitKind kind) {
-    return kind == UnitKind::BallMill || kind == UnitKind::Thickener;
+// These units retain total mass and each component in at most one outlet.
+[[nodiscard]] inline bool isNonSeparatingUnit(UnitKind kind) {
+    return isStoragePool(kind) || kind == UnitKind::BallMill || kind == UnitKind::Thickener
+        || kind == UnitKind::HighPressureGrindingRolls || kind == UnitKind::AgitationTank;
 }
 
 [[nodiscard]] inline bool isMediaTank(UnitKind kind) {

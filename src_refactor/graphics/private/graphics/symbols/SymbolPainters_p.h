@@ -2,6 +2,8 @@
 #include "graphics/symbols/UnitSymbolPainter.h"
 
 namespace afs::symbols {
+void paintGrindingRolls(QPainter* painter, const FlotationUnit& unit, const QColor& color);
+void paintAgitationTank(QPainter* painter, const FlotationUnit& unit, const QColor& color);
 void paintBallMill(QPainter* painter, const FlotationUnit& unit, const QColor& color);
 void paintCyclone(QPainter* painter, const FlotationUnit& unit, const QColor& color);
 void paintThickener(QPainter* painter, const FlotationUnit& unit, const QColor& color);

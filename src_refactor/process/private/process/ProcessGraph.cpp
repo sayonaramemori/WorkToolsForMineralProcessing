@@ -9,6 +9,8 @@ using namespace topology;
 QString productDisplayLabel(const ProcessUnit& unit, ProductSide side) {
     if (!unit.ports.isEmpty()) return productSideLabel(side, unit.ports);
     if (unit.kind == UnitKind::BallMill) return QStringLiteral("磨矿");
+    if (unit.kind == UnitKind::HighPressureGrindingRolls) return QStringLiteral("辊磨");
+    if (unit.kind == UnitKind::AgitationTank) return QStringLiteral("搅拌");
     if (unit.kind == UnitKind::Thickener) return QStringLiteral("浓密出料");
     if (isStoragePool(unit.kind)) return QStringLiteral("池出料");
     if (unit.kind == UnitKind::SpiralChute)

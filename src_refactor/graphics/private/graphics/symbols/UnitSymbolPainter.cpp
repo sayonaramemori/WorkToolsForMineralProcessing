@@ -4,6 +4,10 @@
 
 namespace afs::symbols {
 void paintUnit(QPainter* painter, const FlotationUnit& unit, const QColor& color, const QString& poolLabel) {
+    if (unit.kind == UnitKind::HighPressureGrindingRolls)
+        return paintGrindingRolls(painter, unit, color);
+    if (unit.kind == UnitKind::AgitationTank)
+        return paintAgitationTank(painter, unit, color);
     if (unit.kind == UnitKind::Thickener) {
         paintThickener(painter, unit, color);
         return;

@@ -29,14 +29,14 @@ static void checkSymbol(const UnitDefinition& definition, double width) {
     data.width = width;
     FlotationUnitItem item(data);
     CHECK(item.boundingRect().contains(item.shape().boundingRect()));
-    QImage canvas(800, 240, QImage::Format_ARGB32_Premultiplied);
+    QImage canvas(800, 600, QImage::Format_ARGB32_Premultiplied);
     canvas.fill(Qt::transparent);
     QPainter painter(&canvas);
-    painter.translate(400, 120);
+    painter.translate(400, 300);
     item.paint(&painter, nullptr, nullptr);
     painter.end();
     const auto ink = [&](QPointF pos) {
-        const QPoint center = pos.toPoint() + QPoint(400, 120);
+        const QPoint center = pos.toPoint() + QPoint(400, 300);
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx)
                 if (canvas.pixelColor(center + QPoint(dx, dy)).alpha() > 0) return true;
@@ -76,6 +76,38 @@ static void checkSymbol(const UnitDefinition& definition, double width) {
         CHECK(item.products().first()->sourceAnchorScenePosition() == QPointF(-width / 2, 46));
         CHECK(item.products().last()->sourceAnchorScenePosition() == QPointF(width / 2, 46));
     }
+}
+
+static void checkPreparationUnits(const UnitRegistry& registry) {
+    FlowsheetScene scene, restored;
+    FlowsheetDocument document, loaded;
+    const auto* rolls = registry.find("high-pressure-grinding-rolls");
+    const auto* tank = registry.find("agitation-tank");
+    CHECK(rolls && tank && tank->kind != UnitKind::MixingTank);
+    auto* mill = new FlotationUnitItem(rolls->create("mill", {}));
+    auto* mixer = new FlotationUnitItem(tank->create("tank", {0, 420}));
+    scene.addItem(mill);
+    scene.addItem(mixer);
+    for (auto* unit : {mill, mixer}) {
+        CHECK(unit->products().size() == 1 && unit->adjustWidth(80));
+        CHECK(unit->inputAnchorScenePosition() == unit->mapToScene({0, -90}));
+        CHECK(unit->products().first()->sourceAnchorScenePosition() == unit->mapToScene({0, 90}));
+    }
+    const auto terminals = CanvasTopologyBuilder::build(scene).terminalProducts;
+    CHECK(terminals.size() == 2);
+    for (const auto& t : terminals)
+        CHECK(t.displayName.endsWith(t.streamId == "mill:right" ? "辊磨产品" : "搅拌产品"));
+    CHECK(scene.connectProductDirect(mill->products().first(), mixer->inputLine()));
+    document.setDryMass("tank:right", 80);
+    document.setGradePercent("tank:right", 5);
+    const auto data = ProjectSerializer::serialize(scene, document);
+    CHECK(ProjectSerializer::deserialize(restored, loaded, data));
+    CHECK(ProjectSerializer::serialize(restored, loaded) == data);
+    const auto snapshot = CanvasTopologyBuilder::build(restored);
+    CHECK(snapshot.terminalProducts.size() == 1 && snapshot.terminalProducts.first().streamId == "tank:right");
+    const auto result = FlowsheetCalculationService::calculate(snapshot, loaded);
+    CHECK(result.complete && std::abs(result.values.value("mill:feed").dryMass - 80) < 1e-8);
+    CHECK(std::abs(result.values.value("mill:feed").componentMass - 4) < 1e-8);
 }
 
 static void checkDemediumStreams(const UnitRegistry& registry) {
@@ -203,10 +235,11 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("EquipmentTest-" + QDir(sandbox.path()).dirName());
     UnitRegistry registry;
+    checkPreparationUnits(registry);
     checkDemediumStreams(registry);
     checkDenseCyclones(registry);
     checkHydrocyclone(registry);
-    CHECK(registry.definitions().size() == 24);
+    CHECK(registry.definitions().size() == 26);
     for (const auto& d : registry.definitions()) {
         for (double width : {160.0, d.width, 720.0}) checkSymbol(d, width);
         CHECK(!d.id.isEmpty() && !d.name.isEmpty());
@@ -223,7 +256,7 @@ int main(int argc, char** argv) {
         auto invalid = QJsonDocument::fromJson(bytes).object();
         invalid[field] = field == QString("id") ? QJsonValue("flotation") : QJsonValue(4);
         CHECK(!registry.registerJson(QJsonDocument(invalid).toJson(), error));
-        CHECK(!error.isEmpty() && registry.definitions().size() == 24);
+        CHECK(!error.isEmpty() && registry.definitions().size() == 26);
     }
     CHECK(registry.registerJson(bytes, error));
     CHECK(!registry.registerJson(bytes, error));
@@ -248,6 +281,16 @@ int main(int argc, char** argv) {
             added = unit->products().size() == 3 && unit->unit().width == 320;
     }
     CHECK(added && config.remove());
+    for (const auto& id : {"high-pressure-grinding-rolls", "agitation-tank"}) {
+        auto* insert = window.findChild<QAction*>("add-" + QString(id));
+        CHECK(insert);
+        insert->trigger();
+        bool found = false;
+        for (auto* item : active->items())
+            if (auto* unit = dynamic_cast<FlotationUnitItem*>(item))
+                found |= unit->unit().kind == registry.find(id)->kind;
+        CHECK(found);
+    }
     auto* cycloneAction = window.findChild<QAction*>("add-hydrocyclone");
     CHECK(cycloneAction);
     cycloneAction->trigger();
