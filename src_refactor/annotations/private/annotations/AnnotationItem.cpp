@@ -1,0 +1,166 @@
+#include <QColor>
+#include "annotations/AnnotationItem.h"
+
+#include <QApplication>
+#include <QAbstractTextDocumentLayout>
+#include <QGraphicsSceneMouseEvent>
+#include <QTextDocument>
+#include <QPainter>
+#include <QPalette>
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace afs {
+namespace {
+QFont annotationFont(const AnnotationRecord& record,
+                     const AnnotationTextSettings& settings) {
+    QFont font = qApp->font();
+    if (record.kind == AnnotationKind::UserNote && !record.noteFontFamily.isEmpty())
+        font.setFamily(record.noteFontFamily);
+    font.setPointSize(record.kind == AnnotationKind::UserNote && record.notePointSize > 0
+        ? record.notePointSize : settings.pointSize);
+    font.setBold(record.kind == AnnotationKind::UserNote && record.notePointSize > 0
+        ? record.noteBold : settings.bold);
+    return font;
+}
+
+QSizeF laidOutTextSize(const QString& text, const QString& html, const QFont& font) {
+    QTextDocument document;
+    document.setDocumentMargin(0);
+    document.setDefaultFont(font);
+    if (html.isEmpty()) document.setPlainText(text);
+    else document.setHtml(html);
+    return document.size();
+}
+}
+
+AnnotationItem::AnnotationItem(AnnotationRecord record, QString text)
+    : m_record(std::move(record)), m_text(std::move(text)) {
+    setFlags(ItemIsSelectable | ItemIsMovable | ItemSendsGeometryChanges);
+    setCursor(Qt::SizeAllCursor);
+    setZValue(10.0);
+    updateBounds();
+}
+
+void AnnotationItem::updateBounds() {
+    prepareGeometryChange();
+    const QSizeF content = laidOutTextSize(m_text, m_html, annotationFont(m_record, m_textSettings));
+    m_bounds = QRectF(0, 0, std::ceil(content.width()) + 20.0,
+                      std::ceil(content.height()) + 16.0);
+}
+
+QRectF AnnotationItem::boundingRect() const {
+    // Reserve the selected stroke's full extent so wide borders are not clipped.
+    const qreal margin = m_calculatedResultEmphasis
+        ? std::max(2.0, (m_calculatedResultBorderWidth + 0.6) / 2.0 + 1.0) : 2.0;
+    return m_bounds.adjusted(-margin, -margin, margin, margin);
+}
+
+void AnnotationItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) {
+    const QPalette palette = qApp->palette();
+    QColor background = palette.color(QPalette::Base);
+    background.setAlpha(230);
+    const QColor border = isSelected() ? palette.color(QPalette::Highlight)
+        : palette.color(m_calculatedResultEmphasis ? QPalette::Mid : QPalette::Midlight);
+    painter->setRenderHint(QPainter::Antialiasing);
+    if (m_record.kind != AnnotationKind::UserNote || m_record.noteBorderVisible) {
+        const qreal borderWidth = m_calculatedResultEmphasis
+            ? m_calculatedResultBorderWidth + (isSelected() ? 0.6 : 0.0)
+            : (isSelected() ? 1.8 : 1.0);
+        painter->setPen(QPen(border, borderWidth));
+        painter->setBrush(background);
+        painter->drawRoundedRect(m_bounds, 6, 6);
+    } else if (isSelected()) {
+        painter->setPen(QPen(border, 1.0, Qt::DashLine));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRect(m_bounds);
+    }
+    QTextDocument document;
+    document.setDocumentMargin(0);
+    document.setDefaultFont(annotationFont(m_record, m_textSettings));
+    if (m_html.isEmpty()) document.setPlainText(m_text);
+    else document.setHtml(m_html);
+    QAbstractTextDocumentLayout::PaintContext context;
+    const QColor textColor = m_record.kind == AnnotationKind::UserNote && m_record.noteColor.isValid()
+        ? QColor::fromRgba(*m_record.noteColor.argb)
+        : m_textSettings.color.isValid() ? QColor::fromRgba(*m_textSettings.color.argb) : palette.color(QPalette::Text);
+    context.palette.setColor(QPalette::Text, textColor);
+    context.palette.setColor(QPalette::WindowText, textColor);
+    painter->save();
+    painter->translate(10.0, 8.0);
+    document.documentLayout()->draw(painter, context);
+    painter->restore();
+}
+
+void AnnotationItem::setText(QString text, QString html) {
+    if (m_text == text && m_html == html) return;
+    m_html = std::move(html);
+    m_text = std::move(text);
+    updateBounds();
+    update();
+}
+
+void AnnotationItem::setCalculatedResultEmphasis(bool emphasized) {
+    emphasized = emphasized && m_record.kind == AnnotationKind::StreamResult;
+    if (m_calculatedResultEmphasis == emphasized) return;
+    prepareGeometryChange();
+    m_calculatedResultEmphasis = emphasized;
+    update();
+}
+
+void AnnotationItem::setCalculatedResultBorderWidth(qreal width) {
+    width = ResultBorderStyle::boundedWidth(width);
+    if (m_calculatedResultBorderWidth == width) return;
+    prepareGeometryChange();
+    m_calculatedResultBorderWidth = width;
+    update();
+}
+
+void AnnotationItem::setRecord(AnnotationRecord record) {
+    m_record = std::move(record);
+    m_text = m_record.text;
+    updateBounds();
+    update();
+}
+
+void AnnotationItem::setTextSettings(AnnotationTextSettings settings) {
+    m_textSettings = std::move(settings);
+    updateBounds();
+    update();
+}
+
+void AnnotationItem::setAnchor(const QPointF& sceneAnchor, const QPointF& defaultOffset) {
+    m_anchor = sceneAnchor;
+    if (!m_hasAnchor && !m_record.manuallyPlaced) m_record.manualOffset = defaultOffset;
+    m_hasAnchor = true;
+    m_updatingPosition = true;
+    setPos(m_anchor + m_record.manualOffset);
+    m_updatingPosition = false;
+}
+
+void AnnotationItem::refreshAppearance() { update(); }
+
+QVariant AnnotationItem::itemChange(GraphicsItemChange change, const QVariant& value) {
+    if (change == ItemPositionHasChanged && m_hasAnchor && !m_updatingPosition) {
+        m_record.manualOffset = value.toPointF() - m_anchor;
+        m_record.manuallyPlaced = true;
+        emit placementEdited(m_record);
+    }
+    return QGraphicsObject::itemChange(change, value);
+}
+
+void AnnotationItem::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
+    if (m_record.kind != AnnotationKind::UserNote) {
+        QGraphicsObject::mouseDoubleClickEvent(event);
+        return;
+    }
+    auto edited = m_record;
+    if (editUserNote(nullptr, edited, m_textSettings, tr("编辑文字标注"))) {
+        setRecord(std::move(edited));
+        emit recordEdited(m_record);
+    }
+    event->accept();
+}
+
+} // namespace afs

@@ -1,0 +1,10 @@
+{
+  "id": "fine-screen",
+  "name": "细粒筛",
+  "inputs": 1,
+  "outputs": 3,
+  "balanceModel": "separation",
+  "symbol": "screening",
+  "defaultWidth": 320,
+  "defaultHeight": 100
+}
