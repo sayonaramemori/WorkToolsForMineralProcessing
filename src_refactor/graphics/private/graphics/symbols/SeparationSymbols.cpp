@@ -136,6 +136,48 @@ void paintSedimentationTank(QPainter* p, const FlotationUnit& unit, const QColor
     drain(p, unit, {0, 36}, 1);
 }
 
+namespace {
+void paintDemediumScreen(QPainter* p, const FlotationUnit& unit) {
+    const auto ports = SymbolGeometry::ports(unit);
+    const bool separateMedia = unit.kind == UnitKind::ThreeProductDemediumScreen;
+    // A single perforated deck carries the retained solids to the left.
+    p->drawLine(QPointF(0, ports.feed), QPointF(0, -12));
+    p->drawLine(-45, -31, 45, -31);
+    for (int x : {-45, -23, 23, 45})
+        p->drawPolyline(QPolygonF{{x - 4., -23}, {double(x), -31}, {x + 4., -23}});
+    p->drawRect(QRectF(-60, -12, 120, 12));
+    for (int x = -54; x < 60; x += 12)
+        p->drawEllipse(QPointF(x, -6), 1.5, 1.5);
+    drain(p, unit, {-60, -12}, -1);
+
+    // The deck's lower edge closes the wide mouth of each collecting hopper.
+    const auto hopper = [p](double center, double halfWidth) {
+        p->drawPolyline(QPolygonF{{center - halfWidth, 0}, {center - 9, 22},
+                                  {center + 9, 22}, {center + halfWidth, 0}});
+    };
+    if (separateMedia) {
+        hopper(-30, 28);
+        hopper(30, 28);
+        // The first hopper drains to the existing middle (correct medium) port.
+        QPainterPath correct({-30, 22});
+        correct.lineTo(-30, 28);
+        correct.quadTo(-30, 34, -24, 34);
+        correct.lineTo(-6, 34);
+        correct.quadTo(0, 34, 0, 40);
+        correct.lineTo(0, ports.outlet);
+        p->drawPath(correct);
+    } else {
+        hopper(0, 58);
+    }
+    const double diluteX = separateMedia ? 30 : 0;
+    QPainterPath dilute({diluteX, 22});
+    dilute.lineTo(diluteX, 28);
+    dilute.quadTo(diluteX, 34, diluteX + 6, 34);
+    p->drawPath(dilute);
+    drain(p, unit, {diluteX + 6, 34}, 1);
+}
+}
+
 void paintSizingSeparator(QPainter* p, const FlotationUnit& unit, const QColor& color) {
     chamberPen(p, color);
     const double feed = SymbolGeometry::ports(unit).feed;
@@ -152,18 +194,13 @@ void paintSizingSeparator(QPainter* p, const FlotationUnit& unit, const QColor& 
         drain(p, unit, {38, 19}, 1);
         return;
     }
-    const bool spray = unit.kind == UnitKind::DemediumScreen
-        || unit.kind == UnitKind::ThreeProductDemediumScreen;
+    if (unit.kind == UnitKind::DemediumScreen || unit.kind == UnitKind::ThreeProductDemediumScreen) {
+        paintDemediumScreen(p, unit);
+        return;
+    }
     const int count = productSides(unit.kind, unit.ports).size();
     const int top = count > 2 ? -12 : -6;
     p->drawLine(QPointF(0, feed), QPointF(0, top));
-    if (spray) {
-        p->drawLine(-32, -31, 32, -31);
-        for (int x : {-30, -15, 15, 30}) {
-            p->drawLine(x, -31, x-3, -25);
-            p->drawLine(x, -31, x + 3, -25);
-        }
-    }
     for (int i = 0; i < (count > 2 ? 2 : 1); ++i) {
         const int y = top + 17 * i;
         p->save();

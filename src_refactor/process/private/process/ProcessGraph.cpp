@@ -22,8 +22,11 @@ QString productDisplayLabel(const ProcessUnit& unit, ProductSide side) {
     }
     if (unit.kind == UnitKind::SedimentationTank)
         return side == ProductSide::Left ? QStringLiteral("溢流") : QStringLiteral("底流");
-    if (unit.kind == UnitKind::DemediumScreen)
-        return side == ProductSide::Left ? QStringLiteral("脱介产品") : QStringLiteral("稀介质");
+    if (unit.kind == UnitKind::DemediumScreen || unit.kind == UnitKind::ThreeProductDemediumScreen) {
+        if (side == ProductSide::Left) return QStringLiteral("脱介");
+        if (side == ProductSide::Middle) return QStringLiteral("合格介质");
+        return QStringLiteral("稀介质");
+    }
     if (unit.kind == UnitKind::Screening)
         return side == ProductSide::Left ? QStringLiteral("筛上") : QStringLiteral("筛下");
     if (unit.kind == UnitKind::Classification || unit.kind == UnitKind::Hydrocyclone)
@@ -32,11 +35,6 @@ QString productDisplayLabel(const ProcessUnit& unit, ProductSide side) {
         if (side == ProductSide::Left) return QStringLiteral("筛上");
         if (side == ProductSide::Middle) return QStringLiteral("筛中");
         return QStringLiteral("筛下");
-    }
-    if (unit.kind == UnitKind::ThreeProductDemediumScreen) {
-        if (side == ProductSide::Left) return QStringLiteral("脱介产品");
-        if (side == ProductSide::Middle) return QStringLiteral("浓介质");
-        return QStringLiteral("稀介质");
     }
     if (isMagneticSeparation(unit.kind)) {
         if (side == ProductSide::Left) return QStringLiteral("磁性");

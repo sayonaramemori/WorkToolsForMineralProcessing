@@ -47,6 +47,14 @@ static void checkSymbol(const UnitDefinition& definition, double width) {
         for (int x = -int(width / 2) + 4; x < width / 2 - 4; ++x)
             CHECK(!ink({double(x), 7}));
     }
+    if (data.kind == UnitKind::ThreeProductDemediumScreen) {
+        // One deck, two individual hopper bottoms and separate discharge pipes.
+        CHECK(ink({-60, -12}) && ink({60, 0}) && !ink({0, 10}));
+        CHECK(ink({-30, 22}) && ink({30, 22}) && !ink({0, 22}));
+        CHECK(ink({-30, 27}) && ink({30, 27}));
+        CHECK(ink({-15, 34}) && !ink({15, 34}) && ink({45, 34}));
+        CHECK(ink({-width / 2 + 12, -12}));
+    }
     // An open pool receives the feed through its open top.
     if (!isStoragePool(data.kind) || isCylindricalTank(data.kind))
         CHECK(ink(item.inputAnchorScenePosition()));
@@ -61,6 +69,25 @@ static void checkSymbol(const UnitDefinition& definition, double width) {
         CHECK(item.products().last()->streamId() == "unit:right");
         CHECK(item.products().first()->sourceAnchorScenePosition() == QPointF(-width / 2, 46));
         CHECK(item.products().last()->sourceAnchorScenePosition() == QPointF(width / 2, 46));
+    }
+}
+
+static void checkDemediumStreams(const UnitRegistry& registry) {
+    for (bool three : {false, true}) {
+        const auto* definition = registry.find(three ? "three-product-demedium-screen" : "demedium-screen");
+        CHECK(definition);
+        FlowsheetScene scene;
+        scene.addItem(new FlotationUnitItem(definition->create("screen", {})));
+        const auto products = CanvasTopologyBuilder::build(scene).terminalProducts;
+        CHECK(products.size() == (three ? 3 : 2));
+        CHECK(products.first().streamId == "screen:left");
+        CHECK(products.first().displayName.endsWith(" - 脱介产品"));
+        if (three) {
+            CHECK(products[1].streamId == "screen:middle");
+            CHECK(products[1].displayName.endsWith(" - 合格介质产品"));
+        }
+        CHECK(products.last().streamId == "screen:right");
+        CHECK(products.last().displayName.endsWith(" - 稀介质产品"));
     }
 }
 
@@ -170,6 +197,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("EquipmentTest-" + QDir(sandbox.path()).dirName());
     UnitRegistry registry;
+    checkDemediumStreams(registry);
     checkDenseCyclones(registry);
     checkHydrocyclone(registry);
     CHECK(registry.definitions().size() == 24);
