@@ -140,7 +140,8 @@ namespace {
 void paintDemediumScreen(QPainter* p, const FlotationUnit& unit) {
     const auto ports = SymbolGeometry::ports(unit);
     const bool separateMedia = unit.kind == UnitKind::ThreeProductDemediumScreen;
-    // A single perforated deck carries the retained solids to the left.
+    p->save();
+    if (separateMedia) p->scale(-1.0, 1.0);
     p->drawLine(QPointF(0, ports.feed), QPointF(0, -12));
     p->drawLine(-45, -31, 45, -31);
     for (int x : {-45, -23, 23, 45})
@@ -158,23 +159,24 @@ void paintDemediumScreen(QPainter* p, const FlotationUnit& unit) {
     if (separateMedia) {
         hopper(-30, 28);
         hopper(30, 28);
-        // The first hopper drains to the existing middle (correct medium) port.
-        QPainterPath correct({-30, 22});
-        correct.lineTo(-30, 28);
-        correct.quadTo(-30, 34, -24, 34);
-        correct.lineTo(-6, 34);
-        correct.quadTo(0, 34, 0, 40);
-        correct.lineTo(0, ports.outlet);
-        p->drawPath(correct);
+        // After reflection the right hopper drains dilute medium to the center.
+        QPainterPath centerPipe({-30, 22});
+        centerPipe.lineTo(-30, 28);
+        centerPipe.quadTo(-30, 34, -24, 34);
+        centerPipe.lineTo(-6, 34);
+        centerPipe.quadTo(0, 34, 0, 40);
+        centerPipe.lineTo(0, ports.outlet);
+        p->drawPath(centerPipe);
     } else {
         hopper(0, 58);
     }
-    const double diluteX = separateMedia ? 30 : 0;
-    QPainterPath dilute({diluteX, 22});
-    dilute.lineTo(diluteX, 28);
-    dilute.quadTo(diluteX, 34, diluteX + 6, 34);
-    p->drawPath(dilute);
-    drain(p, unit, {diluteX + 6, 34}, 1);
+    const double outerX = separateMedia ? 30 : 0;
+    QPainterPath outerPipe({outerX, 22});
+    outerPipe.lineTo(outerX, 28);
+    outerPipe.quadTo(outerX, 34, outerX + 6, 34);
+    p->drawPath(outerPipe);
+    drain(p, unit, {outerX + 6, 34}, 1);
+    p->restore();
 }
 }
 

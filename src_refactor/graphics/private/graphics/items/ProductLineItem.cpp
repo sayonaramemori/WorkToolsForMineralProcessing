@@ -23,8 +23,16 @@ bool needsElbow(double sourceX, double targetX) {
 }
 }
 
+ProductSide ProductLineItem::visualSide() const {
+    // Preserve the saved stream IDs while moving the deck discharge to the right.
+    if (m_sourceUnit->unit().kind != UnitKind::ThreeProductDemediumScreen) return m_side;
+    if (m_side == ProductSide::Left) return ProductSide::Right;
+    if (m_side == ProductSide::Middle) return ProductSide::Left;
+    return ProductSide::Middle;
+}
+
 double ProductLineItem::direction() const {
-    return outletDirection(m_side, m_sourceUnit->unit().ports.size());
+    return outletDirection(visualSide(), m_sourceUnit->unit().ports.size());
 }
 
 ProductLineItem::ProductLineItem(FlotationUnitItem* sourceUnit, ProductSide side)

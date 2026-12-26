@@ -52,8 +52,14 @@ static void checkSymbol(const UnitDefinition& definition, double width) {
         CHECK(ink({-60, -12}) && ink({60, 0}) && !ink({0, 10}));
         CHECK(ink({-30, 22}) && ink({30, 22}) && !ink({0, 22}));
         CHECK(ink({-30, 27}) && ink({30, 27}));
-        CHECK(ink({-15, 34}) && !ink({15, 34}) && ink({45, 34}));
-        CHECK(ink({-width / 2 + 12, -12}));
+        CHECK(ink({-45, 34}) && !ink({-15, 34}) && ink({15, 34}));
+        CHECK(ink({width / 2 - 12, -12}) && !ink({-width / 2 + 12, -12}));
+        for (auto* product : item.products()) {
+            const double x = product->sourceAnchorScenePosition().x();
+            if (product->streamId() == "unit:left") CHECK(x == width / 2);
+            if (product->streamId() == "unit:middle") CHECK(x == -width / 2);
+            if (product->streamId() == "unit:right") CHECK(x == 0);
+        }
     }
     // An open pool receives the feed through its open top.
     if (!isStoragePool(data.kind) || isCylindricalTank(data.kind))
