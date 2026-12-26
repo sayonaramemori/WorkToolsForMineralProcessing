@@ -14,8 +14,8 @@ namespace {
 void lengthField(ObjectPropertyState& state, ProductLineItem* product, const QString& key, const QString& label) {
     if (product->isConnected()) {
         const double distance = product->targetUnit()->pos().y() - product->sourceUnit()->pos().y();
-        state.fields.append({key, label + "纵向间距", distance, std::min(-5000.0, distance), std::max(5000.0, distance)});
-    } else state.fields.append({key, label + "线长", product->terminalLength(), 30, 5000});
+        state.fields.append({key, label + "纵向间距", distance, std::min(-5000.0, distance)});
+    } else state.fields.append({key, label + "线长", product->terminalLength(), 30});
 }
 ProductLineItem* productFor(FlotationUnitItem* unit, const QString& id) {
     for (auto* product : unit->products()) if (product->streamId() == id) return product;
@@ -42,8 +42,8 @@ ObjectPropertyState CanvasProperties::describe(const FlowsheetScene& scene) {
         state.unitId = unit->unit().id;
         state.unitName = unit->unit().displayName;
         const bool circle = unit->unit().kind == UnitKind::BallMill;
-        state.fields.append({"width", circle ? "圆圈直径" : "设备宽度", unit->symbolWidth(), circle ? 40.0 : 160.0, 720});
-        state.fields.append({"input", "入料线长度", unit->inputLine()->length(), 30, 5000});
+        state.fields.append({"width", circle ? "圆圈直径" : "设备宽度", unit->symbolWidth(), circle ? 40.0 : 160.0});
+        state.fields.append({"input", "入料线长度", unit->inputLine()->length(), 30});
         for (auto* product : unit->products())
             lengthField(state, product, "output/" + product->streamId(), hasCenteredVerticalPorts(unit->unit().kind)
                 ? QString("出料") : productSideLabel(product->visualSide(), unit->unit().ports) + "出料");
@@ -52,7 +52,7 @@ ObjectPropertyState CanvasProperties::describe(const FlowsheetScene& scene) {
         if (unit->products().size() == 1) state.streamId = unit->products().front()->streamId();
     } else if (auto* input = dynamic_cast<InputLineItem*>(item)) {
         state.objectKey = "input/" + input->unit()->unit().id; state.title = "入料线 · " + input->unit()->unit().id;
-        state.fields.append({"input", "入料线长度", input->length(), 30, 5000});
+        state.fields.append({"input", "入料线长度", input->length(), 30});
         if (!input->sourceProduct() && !input->sourceMerge() && !input->feedJunction()) state.streamId = input->unit()->unit().id + ":feed";
     } else if (auto* product = dynamic_cast<ProductLineItem*>(item)) {
         state.objectKey = "product/" + product->streamId(); state.title = "产品线 · " + product->streamId(); state.streamId = product->streamId();

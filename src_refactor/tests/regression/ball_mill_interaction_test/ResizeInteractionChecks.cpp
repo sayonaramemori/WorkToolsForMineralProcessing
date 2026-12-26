@@ -170,7 +170,7 @@ void runResizeInteractionChecks(const QString& directory) {
             "Merged connection alignment ignored edited input geometry");
     }
     for (const auto& field : {QString("inputLength"), QString("ballMillDiameter")}) {
-        for (const auto value : {QJsonValue(-1), QJsonValue(10000), QJsonValue("100"), QJsonValue(QJsonValue::Null)}) {
+        for (const auto value : {QJsonValue(-1), QJsonValue(29), QJsonValue("100"), QJsonValue(QJsonValue::Null)}) {
             auto object = QJsonDocument::fromJson(bytes).object(); auto units = object.value("units").toArray();
             for (int index = 0; index < units.size(); ++index) {
                 auto unit = units[index].toObject();
@@ -183,9 +183,24 @@ void runResizeInteractionChecks(const QString& directory) {
         }
     }
     require(mill->adjustInputLength(-10000) && mill->inputLine()->length() == 30
-        && mill->adjustInputLength(10000) && mill->inputLine()->length() == 5000,
+        && mill->adjustInputLength(10000) && mill->inputLine()->length() == 10030,
         "Inlet length limits are not enforced");
     require(mill->adjustWidth(-10000) && mill->symbolWidth() == 40
-        && mill->adjustWidth(10000) && mill->symbolWidth() == 720,
-        "Circle size limits are not enforced");
+        && mill->adjustWidth(10000) && mill->symbolWidth() == 10040,
+        "Circle resize should only enforce a minimum");
+    scene->clearSelection();
+    root->setSelected(true);
+    require(root->adjustWidth(720 - root->symbolWidth()), "Could not prepare wide unit");
+    resize(*canvas);
+    require(root->symbolWidth() == 760, "Resize shortcut stopped at the old width limit");
+    auto* outlet = root->products().front();
+    require(outlet->setTerminalLength(9000), "Long outlet was rejected");
+    const auto enlarged = ProjectSerializer::serialize(*scene, *document);
+    require(ProjectSerializer::deserialize(restored, restoredDocument, enlarged, &error), error);
+    restoredMill = find(restored, millId);
+    auto* restoredRoot = find(restored, rootId);
+    require(restoredMill && restoredMill->symbolWidth() == 10040 && restoredMill->inputLine()->length() == 10030
+        && restoredRoot && restoredRoot->symbolWidth() == 760
+        && restoredRoot->products().front()->terminalLength() == 9000,
+        "Project round trip lost large dimensions");
 }

@@ -154,7 +154,7 @@ bool UnitRegistry::registerJson(const QByteArray& bytes, QString& error) {
     }
     const double width = obj.value("defaultWidth").toDouble();
     const double height = obj.value("defaultHeight").toDouble();
-    if (width < 160 || width > 720 || height < 30 || height > 5000) {
+    if (!std::isfinite(width) || width < 160 || !std::isfinite(height) || height < 30) {
         error = "设备尺寸无效"; return false;
     }
     m_definitions.append({kind, id, name, "自定义设备", width, height, ports});

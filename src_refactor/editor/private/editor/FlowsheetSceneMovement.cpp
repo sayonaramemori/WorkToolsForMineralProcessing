@@ -10,6 +10,7 @@
 #include <QGraphicsSceneMouseEvent>
 #include <QScopedValueRollback>
 #include <algorithm>
+#include <cmath>
 
 namespace afs {
 
@@ -260,13 +261,13 @@ void FlowsheetScene::sourceWidthChanged(FlotationUnitItem* source, double oldWid
 bool FlowsheetScene::adjustConnectionLength(ProductLineItem* product, double delta, bool allowReverse) {
     if (!product || !product->isConnected()) return false;
     const double minimumLength = allowReverse ? -5000.0 : 50.0;
-    constexpr double maximumLength = 5000.0;
+    if (!std::isfinite(delta)) return false;
     auto* source = product->sourceUnit();
     auto* target = product->targetUnit();
     const double currentLength = target->scenePos().y() - source->scenePos().y();
-    const double requestedLength = std::clamp(currentLength + delta, minimumLength, maximumLength);
+    const double requestedLength = std::max(currentLength + delta, minimumLength);
     const double appliedDelta = requestedLength - currentLength;
-    if (qFuzzyIsNull(appliedDelta)) return false;
+    if (!std::isfinite(appliedDelta) || qFuzzyIsNull(appliedDelta)) return false;
 
     // 连接线长度变化只移动目标单元及其下游分支，上游保持原位。
     QSet<FlotationUnitItem*> downstream;

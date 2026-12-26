@@ -166,7 +166,7 @@ double ProductLineItem::terminalLength() const {
 }
 
 bool ProductLineItem::setTerminalLength(std::optional<double> length) {
-    if (length && (!std::isfinite(*length) || *length < 30.0 || *length > 5000.0))
+    if (length && (!std::isfinite(*length) || *length < 30.0))
         return false;
     if (m_terminalLength == length) return false;
     m_terminalLength = length;
@@ -176,11 +176,8 @@ bool ProductLineItem::setTerminalLength(std::optional<double> length) {
 
 bool ProductLineItem::adjustTerminalLength(double delta) {
     if (!isAvailable() || !std::isfinite(delta)) return false;
-    const double adjusted = std::clamp(terminalLength() + delta, 30.0, 5000.0);
-    if (qFuzzyCompare(adjusted, terminalLength())) return false;
-    m_terminalLength = adjusted;
-    updatePath();
-    return true;
+    const double adjusted = std::max(terminalLength() + delta, 30.0);
+    return adjusted != terminalLength() && setTerminalLength(adjusted);
 }
 
 void ProductLineItem::setProductName(const QString& name) {

@@ -161,11 +161,14 @@ int main(int argc, char** argv) {
     if (!alignScene.connectProduct(alignSource->products().at(1), alignTarget->inputLine(), true)
         || !closePoint(alignTarget->pos(), QPointF(180, 222))) return 22;
 
+    if (!alignScene.adjustConnectionLength(alignSource->products().at(1), 6000)
+        || !closePoint(alignTarget->pos(), QPointF(180, 6222))) return 24;
+
     const double originalTerminalLength = product->terminalLength();
     if (!product->adjustTerminalLength(4000.0)
         || std::abs(product->terminalLength() - (originalTerminalLength + 4000.0)) > 0.001
         || !product->adjustTerminalLength(4000.0)
-        || std::abs(product->terminalLength() - 5000.0) > 0.001
+        || std::abs(product->terminalLength() - (originalTerminalLength + 8000.0)) > 0.001
         || !product->adjustTerminalLength(-10000.0)
         || std::abs(product->terminalLength() - 30.0) > 0.001) return 19;
     if (!threeProductScene.removeUnit(threeProduct)

@@ -95,7 +95,7 @@ bool ProcessJson::read(const QJsonObject& root, ProcessDesign& result, QString* 
         const auto inputLength = object.value("inputLength");
         if (!inputLength.isUndefined()) {
             double length = 0.0;
-            if (!finiteNumber(inputLength, length) || length < 30.0 || length > 5000.0) {
+            if (!finiteNumber(inputLength, length) || length < 30.0) {
                 setError(error, "入料线长度无效"); return false;
             }
             unit.inputLength = length;
@@ -104,7 +104,7 @@ bool ProcessJson::read(const QJsonObject& root, ProcessDesign& result, QString* 
         if (!diameterValue.isUndefined()) {
             double diameter = 0.0;
             if (unit.kind != UnitKind::BallMill || !finiteNumber(diameterValue, diameter)
-                || diameter < 40.0 || diameter > 720.0) {
+                || diameter < 40.0) {
                 setError(error, "球磨机直径无效"); return false;
             }
             unit.ballMillDiameter = diameter;
@@ -129,7 +129,7 @@ bool ProcessJson::read(const QJsonObject& root, ProcessDesign& result, QString* 
             for (auto it = lengths.constBegin(); it != lengths.constEnd(); ++it) {
                 double length = 0.0;
                 if (!allowedKeys.contains(it.key()) || !finiteNumber(it.value(), length)
-                    || length < 30.0 || length > 5000.0) {
+                    || length < 30.0) {
                     setError(error, "终端产品线长度记录无效"); return false;
                 }
                 lengthsBySide.insert(it.key(), length);

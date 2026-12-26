@@ -145,7 +145,7 @@ Qt SDK 未被自动发现时，配置命令可追加 `--qt=/path/to/qt`。验证
 | balanceModel | separation 按物料守恒分选，split 按固定比例分流 |
 | ports | 从左至右的出口数组，长度等于 outputs。每项含 id、role，分流时还须提供 percent |
 | symbol | screening 或 flotation |
-| defaultWidth、defaultHeight | 宽 160 至 720，高 30 至 5000 |
+| defaultWidth、defaultHeight | 宽至少 160，高至少 30，均为有限数值 |
 
 ### 配置式出口的接口和调用规则
 

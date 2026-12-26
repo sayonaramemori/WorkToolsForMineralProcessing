@@ -16,7 +16,6 @@
 
 namespace {
 constexpr double kMinimumWidth = 160.0;
-constexpr double kMaximumWidth = 720.0;
 
 QString defaultPoolLabel(afs::UnitKind kind) {
     switch (kind) {
@@ -54,9 +53,8 @@ void FlotationUnitItem::restoreDimensions(double width, std::optional<double> di
 
 bool FlotationUnitItem::adjustWidth(double delta) {
     const bool ballMill = m_unit.kind == UnitKind::BallMill;
-    const double newWidth = std::clamp(symbolWidth() + delta,
-                                      ballMill ? 40.0 : kMinimumWidth, kMaximumWidth);
-    if (qFuzzyCompare(newWidth, symbolWidth())) return false;
+    const double newWidth = std::max(symbolWidth() + delta, ballMill ? 40.0 : kMinimumWidth);
+    if (!std::isfinite(delta) || !std::isfinite(newWidth) || newWidth == symbolWidth()) return false;
     const double oldWidth = m_unit.width;
     prepareGeometryChange();
     if (ballMill) m_unit.ballMillDiameter = newWidth;
@@ -71,8 +69,8 @@ bool FlotationUnitItem::adjustWidth(double delta) {
 
 bool FlotationUnitItem::adjustInputLength(double delta) {
     const double current = m_inputLine->length();
-    const double requested = std::clamp(current + delta, 30.0, 5000.0);
-    if (qFuzzyCompare(current, requested)) return false;
+    const double requested = std::max(current + delta, 30.0);
+    if (!std::isfinite(delta) || !std::isfinite(requested) || current == requested) return false;
     m_unit.inputLength = requested;
     m_inputLine->updateGeometry();
     if (auto* host = canvasGeometryHost(scene())) host->refreshConnections();
