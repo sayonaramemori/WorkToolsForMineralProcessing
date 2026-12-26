@@ -168,6 +168,18 @@ QString FlotationUnitItem::poolDisplayLabel() const {
     return m_unit.poolLabel.isEmpty() ? defaultPoolLabel(m_unit.kind) : m_unit.poolLabel;
 }
 
+void FlotationUnitItem::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
+    // Project the drag before Qt moves the selection and propagates it to connected peers.
+    const auto cursor = event->scenePos();
+    if (event->buttons().testFlag(Qt::LeftButton) && event->modifiers().testFlag(Qt::ControlModifier)) {
+        const auto origin = event->buttonDownScenePos(Qt::LeftButton);
+        event->setScenePos(event->modifiers().testFlag(Qt::ShiftModifier)
+            ? QPointF(origin.x(), cursor.y()) : QPointF(cursor.x(), origin.y()));
+    }
+    QGraphicsItem::mouseMoveEvent(event);
+    event->setScenePos(cursor);
+}
+
 void FlotationUnitItem::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
     if (isStoragePool(m_unit.kind)) {
         bool accepted = false;

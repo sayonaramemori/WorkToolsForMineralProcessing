@@ -1,4 +1,5 @@
 #include "app/MainWindow.h"
+#include "history/ProjectUndoManager.h"
 #include "editor/CanvasView.h"
 #include "editor/FlowsheetScene.h"
 #include "graphics/items/FeedJunctionItem.h"
@@ -177,4 +178,43 @@ void runCopyMoveInteractionChecks() {
             "Multi-component drag did not translate each component's recycle route");
     expectProductTranslation(sourceProducts, delta);
     expectProductTranslation(cloneProducts, delta);
+
+    auto* undo = window.findChild<ProjectUndoManager*>();
+    require(undo, "Missing undo manager");
+    for (bool group : {false, true}) {
+        scene->clearSelection();
+        grabbed->setSelected(true);
+        if (group) for (auto* unit : clones) unit->setSelected(true);
+        const auto origin = grabbed->pos();
+        const auto route = feed->path();
+        const auto products = productPaths(clones);
+        const auto fixed = originalFeed->path();
+        const auto anchor = canvas->mapFromScene(grabbed->mapToScene({70, 0}));
+        undo->initialize();
+        QTest::mousePress(canvas->viewport(), Qt::LeftButton, Qt::ControlModifier, anchor);
+        require(scene->mouseGrabberItem() == grabbed, "Ctrl drag missed the unit");
+        const auto end = anchor + QPoint(55, 32);
+        for (bool vertical : {false, true}) {
+            const auto keys = vertical ? Qt::ControlModifier | Qt::ShiftModifier : Qt::ControlModifier;
+            QMouseEvent move(QEvent::MouseMove, end, canvas->viewport()->mapToGlobal(end),
+                             Qt::NoButton, Qt::LeftButton, keys);
+            QApplication::sendEvent(canvas->viewport(), &move);
+            const auto offset = canvas->mapToScene(end) - canvas->mapToScene(anchor);
+            const QPointF expected = vertical ? QPointF(0, offset.y()) : QPointF(offset.x(), 0);
+            require(QLineF(grabbed->pos(), origin + expected).length() < 0.001,
+                    "Axis lock did not follow the current modifiers");
+            require(translatedPath(route, feed->path(), expected) && translatedPath(fixed, originalFeed->path(), {}),
+                    "Axis lock changed a recycle route");
+            expectProductTranslation(products, expected);
+        }
+        QTest::mouseRelease(canvas->viewport(), Qt::LeftButton, Qt::ControlModifier | Qt::ShiftModifier, end);
+        require(grabbed->isSelected() && grabbed->pos().x() == origin.x(), "Axis lock lost on release");
+        const auto finalPosition = grabbed->pos();
+        undo->undo();
+        require(grabbed->pos() == origin && translatedPath(route, feed->path(), {}),
+                "Undo did not restore the axis-locked group");
+        undo->redo();
+        require(grabbed->pos() == finalPosition && translatedPath(route, feed->path(), finalPosition - origin),
+                "Redo did not restore the axis-locked group");
+    }
 }
